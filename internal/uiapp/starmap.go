@@ -863,7 +863,15 @@ func (a *App) buildStarMap(c *ui.Context) {
 					}
 				}
 				if ui.Button(c.Key("clear"), fmt.Sprintf("清空(%d)", len(a.selectedIDs))).Clicked() {
+					if a.draftDirty() {
+						if err := a.applyDraftToSelection(nil); err != nil {
+							c.Toast("当前星球未保存修改无效: " + err.Error())
+							return
+						}
+						c.Toast("已自动保存修改并下发")
+					}
 					a.selectedIDs = nil
+					a.syncDraftFromSelection()
 				}
 			}
 		})

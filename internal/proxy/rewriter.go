@@ -1123,3 +1123,49 @@ func RewriteEffects(raw []byte, plan config.Plan) ([]byte, int, error) {
 	}
 	return outBytes, changed, nil
 }
+
+// GalacticWarStatusPollID32 is MurmurHash64A("GalacticWarStatus", 0) >> 32 in
+// /api/Configuration/GameClient pollingConfiguration.
+const GalacticWarStatusPollID32 = 1370749971
+
+// RewriteGameClientPolling adjusts only the GalacticWarStatus interval inside
+// GET /api/Configuration/GameClient while leaving all other polling and feature entries untouched.
+func RewriteGameClientPolling(raw []byte, statusPollSeconds int) ([]byte, bool, int, error) {
+	if statusPollSeconds <= 0 || statusPollSeconds >= config.OfficialStatusPollSeconds {
+		return raw, false, 0, nil
+	}
+	doc, err := decodeJSONObject(raw)
+	if err != nil {
+		return raw, false, 0, err
+	}
+	polling, ok := asSlice(doc["pollingConfiguration"])
+	if !ok {
+		return raw, false, 0, nil
+	}
+	var prev int
+	changed := false
+	for _, item := range polling {
+		entry, ok := asMap(item)
+		if !ok {
+			continue
+		}
+		id, okID := asInt(entry["id32"])
+		if !okID || id != GalacticWarStatusPollID32 {
+			continue
+		}
+		prev, _ = asInt(entry["interval"])
+		if prev == statusPollSeconds {
+			return raw, false, prev, nil
+		}
+		entry["interval"] = statusPollSeconds
+		changed = true
+	}
+	if !changed {
+		return raw, false, 0, nil
+	}
+	patched, err := json.Marshal(doc)
+	if err != nil {
+		return raw, false, prev, err
+	}
+	return patched, true, prev, nil
+}

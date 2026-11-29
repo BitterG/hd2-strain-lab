@@ -146,6 +146,7 @@ func NewApp() (*App, error) {
 			})
 		}
 	})
+	app.proxySrv.SetProfileDir(profileDir)
 	app.proxySrv.SetOnLiveEffects(func(raw []byte) {
 		cp := append([]byte(nil), raw...)
 		if app.win != nil {
@@ -419,18 +420,13 @@ func (a *App) buildHeader(c *ui.Context) {
 		}
 
 		if ui.PrimaryButton(c.Key("hdr-dispatch"), "下发配置").Clicked() {
-			if len(a.selectedIDs) > 0 {
-				if err := a.applyDraftToSelection(c); err != nil {
-					c.Toast(err.Error())
-				} else {
-					c.Toast("已保存选中星球并热重载下发")
-				}
+			appliedDraft, err := a.dispatchCurrent(c)
+			if err != nil {
+				c.Toast(err.Error())
+			} else if appliedDraft {
+				c.Toast("已保存选中星球并热重载下发")
 			} else {
-				if err := a.saveAndDispatch(); err != nil {
-					c.Toast(err.Error())
-				} else {
-					c.Toast("已保存全部方案并热重载下发")
-				}
+				c.Toast("已保存全部方案并热重载下发")
 			}
 		}
 	})
@@ -463,6 +459,7 @@ func (a *App) triggerLiveRefresh() {
 					_ = a.galaxy.ApplyEffectsBytes(effectsRaw)
 				}
 				a.proxySrv.SeedWarData(a.galaxy.WarID, warInfoRaw, effectsRaw)
+				a.proxySrv.InvalidateStatusCache()
 				a.toastMsg = "已同步最新银河战况"
 			}
 		})
@@ -580,6 +577,28 @@ func (a *App) draftDirty() bool {
 		return false
 	}
 	return !planetTargetEqual(a.draft, a.draftBase)
+}
+
+func (a *App) selectionNeedsApply() bool {
+	if len(a.selectedIDs) == 0 {
+		return false
+	}
+	if a.draftDirty() {
+		return true
+	}
+	if len(a.selectedIDs) > 1 {
+		tm := a.targetMap()
+		for _, pid := range a.selectedIDs {
+			existing, ok := tm[pid]
+			if !ok {
+				existing = config.DefaultTarget(pid)
+			}
+			if !planetTargetEqual(a.draft, existing) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (a *App) selectedHasNativeRegions() bool {
@@ -889,7 +908,7 @@ func (a *App) applyDraftToSelection(c *ui.Context) error {
 }
 
 func (a *App) dispatchCurrent(c *ui.Context) (appliedDraft bool, err error) {
-	if len(a.selectedIDs) > 0 && a.draftDirty() {
+	if a.selectionNeedsApply() {
 		return true, a.applyDraftToSelection(c)
 	}
 	return false, a.saveAndDispatch()

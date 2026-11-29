@@ -95,10 +95,14 @@ func (p Plan) Clone() Plan {
 }
 
 const (
-	DefaultLeftSidebarWidth  = 312.0
-	DefaultRightSidebarWidth = 348.0
-	MinSidebarWidth          = 220.0
-	MaxSidebarWidth          = 560.0
+	DefaultLeftSidebarWidth   = 312.0
+	DefaultRightSidebarWidth  = 348.0
+	MinSidebarWidth           = 220.0
+	MaxSidebarWidth           = 560.0
+	DefaultStatusPollSeconds  = 15
+	MinStatusPollSeconds      = 10
+	MaxStatusPollSeconds      = 300
+	OfficialStatusPollSeconds = 300
 )
 
 // Settings stores non-sensitive local application preferences.
@@ -107,10 +111,25 @@ type Settings struct {
 	UpstreamProxyURL  string            `json:"upstream_proxy_url"` // e.g. http://127.0.0.1:7890
 	BindPort          int               `json:"bind_port"`          // 0 = ephemeral loopback port
 	AllowAllEffects   bool              `json:"allow_all_effects"`  // Allow dispatching catalog effects even before live /GalacticWarEffects is seen (useful for offline/experimental)
+	StatusPollSeconds int               `json:"status_poll_seconds,omitempty"` // 10..300; default 15; 300 = official default
 	FontScale         float64           `json:"font_scale,omitempty"`
 	LeftSidebarWidth  float64           `json:"left_sidebar_width,omitempty"`
 	RightSidebarWidth float64           `json:"right_sidebar_width,omitempty"`
 	PanelSides        map[string]string `json:"panel_sides,omitempty"`
+}
+
+// NormalizeStatusPollSeconds clamps StatusPollSeconds to [MinStatusPollSeconds, MaxStatusPollSeconds], defaulting <= 0 to DefaultStatusPollSeconds.
+func NormalizeStatusPollSeconds(v int) int {
+	if v <= 0 {
+		return DefaultStatusPollSeconds
+	}
+	if v < MinStatusPollSeconds {
+		return MinStatusPollSeconds
+	}
+	if v > MaxStatusPollSeconds {
+		return MaxStatusPollSeconds
+	}
+	return v
 }
 
 // NormalizeFontScale clamps a UI font scale factor to [0.80, 1.50], defaulting <= 0 to 1.0.
@@ -170,6 +189,7 @@ func DefaultSettings() Settings {
 		UpstreamProxyURL:  "",
 		BindPort:          0,
 		AllowAllEffects:   false,
+		StatusPollSeconds: DefaultStatusPollSeconds,
 		FontScale:         1.0,
 		LeftSidebarWidth:  DefaultLeftSidebarWidth,
 		RightSidebarWidth: DefaultRightSidebarWidth,
@@ -507,6 +527,7 @@ func LoadSettings(profileDir string) (Settings, error) {
 	if err := json.Unmarshal(b, &s); err != nil {
 		return DefaultSettings(), err
 	}
+	s.StatusPollSeconds = NormalizeStatusPollSeconds(s.StatusPollSeconds)
 	s.FontScale = NormalizeFontScale(s.FontScale)
 	s.LeftSidebarWidth = NormalizeSidebarWidth(s.LeftSidebarWidth, DefaultLeftSidebarWidth)
 	s.RightSidebarWidth = NormalizeSidebarWidth(s.RightSidebarWidth, DefaultRightSidebarWidth)

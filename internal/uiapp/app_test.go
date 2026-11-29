@@ -1032,5 +1032,153 @@ func TestUIViewFooterShowsGlobalOverridesWhenNoTargets(t *testing.T) {
 	}
 }
 
+func TestUIHotReloadMultiSelectAndMapClearAutoSave(t *testing.T) {
+	prof := t.TempDir()
+	t.Setenv("HD2_STRAIN_LAB_PROFILE", prof)
+
+	app, err := NewApp()
+	if err != nil {
+		t.Fatalf("NewApp failed: %v", err)
+	}
+	defer app.stopProxy()
+
+	if len(app.galaxy.Effects) < 2 {
+		t.Fatalf("expected at least 2 catalog effects")
+	}
+	effA := app.galaxy.Effects[0]
+	effB := app.galaxy.Effects[1]
+
+	tt := ui.NewTester(app.View, 1380, 860)
+
+	// 1. Selecting an untouched unconfigured planet (#0) and clicking header "下发配置" must NOT create an empty target.
+	app.handleMapSelect(0, 0)
+	tt.Frame()
+	if err := tt.Click("下发配置"); err != nil {
+		t.Fatalf("click header dispatch failed: %v", err)
+	}
+	if len(app.plan.Targets) != 0 {
+		t.Fatalf("expected 0 targets after dispatching untouched unconfigured planet, got %+v", app.plan.Targets)
+	}
+
+	// 2. Configure planet #1 with effA.
+	app.handleMapSelect(1, 0)
+	tt.Frame()
+	if err := tt.Click(effA.Name); err != nil {
+		t.Fatalf("select effA failed: %v", err)
+	}
+	if err := tt.Click("保存并下发到代理"); err != nil {
+		t.Fatalf("save planet #1 failed: %v", err)
+	}
+
+	// 3. Ctrl+select unconfigured planet #78 (draft matches planet #1's base so draftDirty() is false,
+	//    but selectionNeedsApply() must detect planet #78 differs) and hot-reload from Proxy tab.
+	app.handleMapSelect(78, ui.Ctrl)
+	tt.Frame()
+	if len(app.selectedIDs) != 2 {
+		t.Fatalf("expected 2 selected planets, got %v", app.selectedIDs)
+	}
+	if err := tt.Click("代理下发与连接"); err != nil {
+		t.Fatalf("switch to proxy tab failed: %v", err)
+	}
+	if err := tt.Click("启动代理服务"); err != nil {
+		t.Fatalf("start proxy failed: %v", err)
+	}
+	if !tt.HasText("待游戏拉取最新战况") {
+		t.Fatalf("expected delivery status badge 待游戏拉取最新战况 while running before Status hit")
+	}
+	if !app.proxySrv.Stats().LastStatusAt.IsZero() {
+		t.Fatalf("expected LastStatusAt to be zero before any Status hit, got %v", app.proxySrv.Stats().LastStatusAt)
+	}
+	if err := tt.Click("热重载下发配置"); err != nil {
+		t.Fatalf("click 热重载下发配置 failed: %v", err)
+	}
+	tm := app.targetMap()
+	if t1, ok1 := tm[1]; !ok1 || !slices.Equal(t1.Effects, []int{effA.ID}) {
+		t.Fatalf("expected planet 1 target with [%d], got %+v (ok=%v)", effA.ID, t1, ok1)
+	}
+	if t78, ok78 := tm[78]; !ok78 || !slices.Equal(t78.Effects, []int{effA.ID}) {
+		t.Fatalf("expected planet 78 target with [%d] after multi-select hot-reload, got %+v (ok=%v)", effA.ID, t78, ok78)
+	}
+
+	// 4. Select planet #126, toggle effB, then click map toolbar "清空(1)" -> must auto-save dirty draft.
+	if err := tt.Click("星球变种配置"); err != nil {
+		t.Fatalf("switch to variant tab failed: %v", err)
+	}
+	app.handleMapSelect(126, 0)
+	tt.Frame()
+	if err := tt.Click(effB.Name); err != nil {
+		t.Fatalf("select effB on #126 failed: %v", err)
+	}
+	if !app.draftDirty() {
+		t.Fatalf("expected draftDirty=true on planet #126")
+	}
+	if err := tt.Click("清空(1)"); err != nil {
+		t.Fatalf("click map toolbar 清空(1) failed: %v", err)
+	}
+	if len(app.selectedIDs) != 0 || app.draftDirty() {
+		t.Fatalf("expected selection cleared and draft clean after 清空(1), sel=%v dirty=%v", app.selectedIDs, app.draftDirty())
+	}
+	if t126, ok126 := app.targetMap()[126]; !ok126 || !slices.Equal(t126.Effects, []int{effB.ID}) {
+		t.Fatalf("expected planet 126 auto-saved with [%d] on map clear, got %+v (ok=%v)", effB.ID, t126, ok126)
+	}
+}
+
+func TestUIStatusPollFrequencySettingAndPersistence(t *testing.T) {
+	prof := t.TempDir()
+	t.Setenv("HD2_MY_CPV_PROFILE", prof)
+
+	app, err := NewApp()
+	if err != nil {
+		t.Fatalf("NewApp failed: %v", err)
+	}
+	defer app.stopProxy()
+
+	if app.settings.StatusPollSeconds != config.DefaultStatusPollSeconds {
+		t.Fatalf("expected default StatusPollSeconds=%d, got %d", config.DefaultStatusPollSeconds, app.settings.StatusPollSeconds)
+	}
+
+	tt := ui.NewTester(app.View, 1380, 860)
+	if err := tt.Click("代理下发与连接"); err != nil {
+		t.Fatalf("switch to proxy tab failed: %v", err)
+	}
+	if !tt.HasText("战况拉取频率: 15秒（本地 5 分钟上游缓存）") {
+		t.Fatalf("expected 15s polling header, texts: %v", tt.Texts())
+	}
+
+	if err := tt.Click("30秒"); err != nil {
+		t.Fatalf("click 30秒 failed: %v", err)
+	}
+	if app.settings.StatusPollSeconds != 30 {
+		t.Fatalf("expected StatusPollSeconds=30 after click, got %d", app.settings.StatusPollSeconds)
+	}
+	if !tt.HasText("战况拉取频率: 30秒（本地 5 分钟上游缓存）") {
+		t.Fatalf("expected updated 30s polling header")
+	}
+
+	loaded, err := config.LoadSettings(prof)
+	if err != nil || loaded.StatusPollSeconds != 30 {
+		t.Fatalf("expected persisted StatusPollSeconds=30, got %+v err=%v", loaded, err)
+	}
+
+	app2, err := NewApp()
+	if err != nil {
+		t.Fatalf("NewApp reload failed: %v", err)
+	}
+	defer app2.stopProxy()
+	if app2.settings.StatusPollSeconds != 30 {
+		t.Fatalf("expected reloaded app StatusPollSeconds=30, got %d", app2.settings.StatusPollSeconds)
+	}
+
+	if err := tt.Click("官方 300秒"); err != nil {
+		t.Fatalf("click 官方 300秒 failed: %v", err)
+	}
+	if app.settings.StatusPollSeconds != 300 {
+		t.Fatalf("expected StatusPollSeconds=300 after click, got %d", app.settings.StatusPollSeconds)
+	}
+	if !tt.HasText("战况拉取频率: 官方默认 300秒") {
+		t.Fatalf("expected official 300s label")
+	}
+}
+
 
 

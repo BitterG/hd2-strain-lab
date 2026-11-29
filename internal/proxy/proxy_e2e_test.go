@@ -1,6 +1,8 @@
 package proxy
 
 import (
+	"bytes"
+	"compress/gzip"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/tls"
@@ -14,6 +16,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -257,7 +260,7 @@ func TestProxyE2EGalacticWarEffectsRewrite(t *testing.T) {
 	}
 }
 
-func TestProxyE2EHotReloadClearAndNoStoreHeaders(t *testing.T) {
+func TestProxyE2EHotReloadClearAndCacheHeaders(t *testing.T) {
 	profileDir := t.TempDir()
 	cm, err := certs.NewManager(profileDir)
 	if err != nil {
@@ -269,6 +272,9 @@ func TestProxyE2EHotReloadClearAndNoStoreHeaders(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("ETag", `"upstream-etag"`)
 		w.Header().Set("Last-Modified", "Wed, 21 Oct 2015 07:28:00 GMT")
+		w.Header().Set("Expires", "Wed, 21 Oct 2026 07:28:00 GMT")
+		w.Header().Set("Pragma", "no-cache")
+		w.Header().Set("Age", "27")
 		w.Header().Set("Cache-Control", "public, max-age=3600")
 		switch r.URL.Path {
 		case "/api/WarSeason/GalacticWarEffects":
@@ -331,18 +337,22 @@ func TestProxyE2EHotReloadClearAndNoStoreHeaders(t *testing.T) {
 		Timeout: 10 * time.Second,
 	}
 
+	assertCacheHeadersStripped := func(label string, h http.Header) {
+		t.Helper()
+		for _, k := range []string{"Cache-Control", "ETag", "Last-Modified", "Expires", "Pragma", "Age"} {
+			if got := h.Get(k); got != "" {
+				t.Fatalf("%s: expected %s stripped (empty), got %q", label, k, got)
+			}
+		}
+	}
+
 	// 1. Prime effects & status (rewritten response)
 	effResp, err := client.Get("https://" + certs.TargetHost + "/api/WarSeason/GalacticWarEffects")
 	if err != nil {
 		t.Fatal(err)
 	}
 	_ = effResp.Body.Close()
-	if got := effResp.Header.Get("Cache-Control"); !strings.Contains(got, "no-store") {
-		t.Fatalf("expected no-store Cache-Control on GalacticWarEffects, got %q", got)
-	}
-	if effResp.Header.Get("ETag") != "" || effResp.Header.Get("Last-Modified") != "" {
-		t.Fatalf("expected ETag/Last-Modified stripped on GalacticWarEffects")
-	}
+	assertCacheHeadersStripped("GalacticWarEffects", effResp.Header)
 
 	stResp, err := client.Get("https://" + certs.TargetHost + "/api/WarSeason/801/Status")
 	if err != nil {
@@ -357,12 +367,18 @@ func TestProxyE2EHotReloadClearAndNoStoreHeaders(t *testing.T) {
 	if !hasPlanetEffect(stDoc, 0, 1142) {
 		t.Fatalf("expected effect 1142 on planet 0")
 	}
-	if got := stResp.Header.Get("Cache-Control"); !strings.Contains(got, "no-store") {
-		t.Fatalf("expected no-store Cache-Control on rewritten Status, got %q", got)
+	assertCacheHeadersStripped("rewritten Status", stResp.Header)
+	firstSt := srv.Stats()
+	if got, want := firstSt.AppliedPlanDigest, srv.plan.Digest(); got != want {
+		t.Fatalf("expected AppliedPlanDigest=%s after rewrite, got %s", want, got)
+	}
+	if firstSt.LastStatusAt.IsZero() {
+		t.Fatalf("expected LastStatusAt to be set after rewritten Status")
 	}
 
 	// 2. Clear plan -> hot reload must revert to upstream & strip caching headers even on passthrough
-	srv.UpdatePlan(config.Plan{Schema: 2})
+	clearedPlan := config.Plan{Schema: 2}
+	srv.UpdatePlan(clearedPlan)
 	srv.mu.RLock()
 	camLen, defLen := len(srv.rwCtx.CampaignIDs), len(srv.rwCtx.DefenseStates)
 	srv.mu.RUnlock()
@@ -383,10 +399,528 @@ func TestProxyE2EHotReloadClearAndNoStoreHeaders(t *testing.T) {
 	if hasPlanetEffect(stDoc2, 0, 1142) {
 		t.Fatalf("expected effect 1142 removed after hot-reload clear")
 	}
-	if got := stResp2.Header.Get("Cache-Control"); !strings.Contains(got, "no-store") {
-		t.Fatalf("expected no-store Cache-Control on passthrough Status after clear, got %q", got)
+	assertCacheHeadersStripped("passthrough Status after clear", stResp2.Header)
+	secondSt := srv.Stats()
+	if got, want := secondSt.AppliedPlanDigest, clearedPlan.Digest(); got != want {
+		t.Fatalf("expected AppliedPlanDigest=%s after clear passthrough, got %s", want, got)
 	}
-	if stResp2.Header.Get("ETag") != "" || stResp2.Header.Get("Last-Modified") != "" {
-		t.Fatalf("expected ETag/Last-Modified stripped even on passthrough Status")
+	if secondSt.LastStatusAt.IsZero() || secondSt.LastStatusAt.Before(firstSt.LastStatusAt) {
+		t.Fatalf("expected LastStatusAt to advance after second Status hit, first=%v second=%v", firstSt.LastStatusAt, secondSt.LastStatusAt)
+	}
+}
+
+func TestProxyE2EChunkedGzipBrotliAvoidanceAndKeepAliveHotReload(t *testing.T) {
+	profileDir := t.TempDir()
+	cm, err := certs.NewManager(profileDir)
+	if err != nil {
+		t.Fatalf("NewManager failed: %v", err)
+	}
+
+	upCert, upPool := makeUpstreamTestCert(t)
+	upstream := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/WarSeason/801/Status" {
+			ae := strings.ToLower(r.Header.Get("Accept-Encoding"))
+			if !strings.Contains(ae, "gzip") || strings.Contains(ae, "br") {
+				t.Errorf("unexpected upstream Accept-Encoding: %q (must request gzip without br)", r.Header.Get("Accept-Encoding"))
+			}
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			w.Header().Set("Content-Encoding", "gzip")
+			w.WriteHeader(http.StatusOK)
+
+			gz := gzip.NewWriter(w)
+			_, _ = gz.Write(assets.StatusSampleJSON)
+			_ = gz.Close()
+			if fl, ok := w.(http.Flusher); ok {
+				fl.Flush() // Force chunked transfer encoding on upstream response
+			}
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	upstream.TLS = &tls.Config{Certificates: []tls.Certificate{upCert}}
+	upstream.StartTLS()
+	defer upstream.Close()
+
+	planA := config.Plan{
+		Schema: 2,
+		Targets: []config.PlanetTarget{
+			{Planet: 259, Enabled: true, Effects: []int{1142}},
+		},
+	}
+	planB := config.Plan{
+		Schema: 2,
+		Targets: []config.PlanetTarget{
+			{Planet: 259, Enabled: true, Effects: []int{1202}},
+		},
+	}
+	emptyPlan := config.Plan{Schema: 2}
+
+	settings := config.DefaultSettings()
+	settings.AllowAllEffects = true
+	srv := NewServer(cm, planA, settings, nil, nil)
+	srv.testUpstreamAddr = strings.TrimPrefix(upstream.URL, "https://")
+	srv.testRootCAs = upPool
+
+	port, err := srv.Start()
+	if err != nil {
+		t.Fatalf("proxy Start failed: %v", err)
+	}
+	defer srv.Stop()
+
+	caBytes, err := os.ReadFile(cm.CACertPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	clientPool := x509.NewCertPool()
+	clientPool.AppendCertsFromPEM(caBytes)
+	proxyURL, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", port))
+	client := &http.Client{
+		Transport: &http.Transport{
+			Proxy:              http.ProxyURL(proxyURL),
+			TLSClientConfig:    &tls.Config{RootCAs: clientPool},
+			DisableCompression: true,
+		},
+		Timeout: 10 * time.Second,
+	}
+
+	fetchStatus := func() (*http.Response, map[string]any) {
+		t.Helper()
+		req, err := http.NewRequest(http.MethodGet, "https://"+certs.TargetHost+"/api/WarSeason/801/Status", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Accept-Encoding", "gzip, deflate, br")
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatalf("GET Status failed: %v", err)
+		}
+		body, err := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if err != nil {
+			t.Fatalf("read Status body failed: %v", err)
+		}
+		if strings.EqualFold(resp.Header.Get("Content-Encoding"), "gzip") {
+			gr, err := gzip.NewReader(bytes.NewReader(body))
+			if err != nil {
+				t.Fatalf("gzip reader failed: %v", err)
+			}
+			plain, err := io.ReadAll(gr)
+			_ = gr.Close()
+			if err != nil {
+				t.Fatalf("gzip read failed: %v", err)
+			}
+			body = plain
+		}
+		var doc map[string]any
+		if err := json.Unmarshal(body, &doc); err != nil {
+			t.Fatalf("unmarshal Status JSON failed: %v (len=%d)", err, len(body))
+		}
+		return resp, doc
+	}
+
+	// 1. Initial planA: planet 259 gets 1142, chunked gzip rebuilt cleanly with Content-Length & no Cache-Control.
+	respA, docA := fetchStatus()
+	if !hasPlanetEffect(docA, 259, 1142) {
+		t.Fatalf("expected effect 1142 on planet 259 under planA")
+	}
+	if respA.ContentLength <= 0 || len(respA.TransferEncoding) != 0 {
+		t.Fatalf("expected non-chunked Content-Length response after rewrite, got ContentLength=%d TransferEncoding=%v", respA.ContentLength, respA.TransferEncoding)
+	}
+	if cc := respA.Header.Get("Cache-Control"); cc != "" {
+		t.Fatalf("expected empty Cache-Control, got %q", cc)
+	}
+	if srv.Stats().AppliedPlanDigest != planA.Digest() {
+		t.Fatalf("expected AppliedPlanDigest=%s, got %s", planA.Digest(), srv.Stats().AppliedPlanDigest)
+	}
+
+	// 2. Hot-reload to planB on the same keep-alive client: 1142 removed, 1202 & paired 1203 added.
+	srv.UpdatePlan(planB)
+	_, docB := fetchStatus()
+	if hasPlanetEffect(docB, 259, 1142) {
+		t.Fatalf("expected stale effect 1142 gone after hot-reload to planB")
+	}
+	if !hasPlanetEffect(docB, 259, 1202) || !hasPlanetEffect(docB, 259, 1203) {
+		t.Fatalf("expected hot-reloaded effects 1202 & 1203 on planet 259")
+	}
+	if srv.Stats().AppliedPlanDigest != planB.Digest() {
+		t.Fatalf("expected AppliedPlanDigest=%s, got %s", planB.Digest(), srv.Stats().AppliedPlanDigest)
+	}
+
+	// 3. Hot-reload to emptyPlan on the same keep-alive client: reverts to upstream & updates AppliedPlanDigest.
+	srv.UpdatePlan(emptyPlan)
+	_, docC := fetchStatus()
+	if hasPlanetEffect(docC, 259, 1202) || hasPlanetEffect(docC, 259, 1203) {
+		t.Fatalf("expected effects 1202/1203 gone after hot-reload clear")
+	}
+	if srv.Stats().AppliedPlanDigest != emptyPlan.Digest() {
+		t.Fatalf("expected AppliedPlanDigest=%s after emptyPlan passthrough, got %s", emptyPlan.Digest(), srv.Stats().AppliedPlanDigest)
+	}
+}
+
+func TestProxyE2EExpectContinueNonGzipAndDiskDiagnostics(t *testing.T) {
+	profileDir := t.TempDir()
+	cm, err := certs.NewManager(profileDir)
+	if err != nil {
+		t.Fatalf("NewManager failed: %v", err)
+	}
+
+	var sawNoAcceptEncoding bool
+	upCert, upPool := makeUpstreamTestCert(t)
+	upstream := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/Operation/test":
+			if r.Header.Get("Expect") != "" {
+				t.Errorf("expected proxy to strip Expect header, got %q", r.Header.Get("Expect"))
+			}
+			if r.Header.Get("Authorization") != "Bearer SECRET_TOKEN_12345" {
+				t.Errorf("expected Authorization header forwarded, got %q", r.Header.Get("Authorization"))
+			}
+			_, _ = io.ReadAll(r.Body)
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusAccepted)
+			_, _ = w.Write([]byte(`{"ok":true}`))
+		case "/api/WarSeason/801/Status":
+			ae := strings.ToLower(r.Header.Get("Accept-Encoding"))
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			if strings.Contains(ae, "gzip") {
+				w.Header().Set("Content-Encoding", "gzip")
+				gz := gzip.NewWriter(w)
+				_, _ = gz.Write(assets.StatusSampleJSON)
+				_ = gz.Close()
+			} else {
+				if ae == "" {
+					sawNoAcceptEncoding = true
+				}
+				_, _ = w.Write(assets.StatusSampleJSON)
+			}
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	upstream.TLS = &tls.Config{Certificates: []tls.Certificate{upCert}}
+	upstream.StartTLS()
+	defer upstream.Close()
+
+	settings := config.DefaultSettings()
+	settings.AllowAllEffects = true
+	srv := NewServer(cm, config.Plan{Schema: 2}, settings, nil, nil)
+	srv.SetProfileDir(profileDir)
+	srv.testUpstreamAddr = strings.TrimPrefix(upstream.URL, "https://")
+	srv.testRootCAs = upPool
+
+	port, err := srv.Start()
+	if err != nil {
+		t.Fatalf("proxy Start failed: %v", err)
+	}
+	defer srv.Stop()
+
+	caBytes, err := os.ReadFile(cm.CACertPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	clientPool := x509.NewCertPool()
+	clientPool.AppendCertsFromPEM(caBytes)
+	proxyURL, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", port))
+	client := &http.Client{
+		Transport: &http.Transport{
+			Proxy:                 http.ProxyURL(proxyURL),
+			TLSClientConfig:       &tls.Config{RootCAs: clientPool},
+			DisableCompression:    true,
+			ExpectContinueTimeout: 2 * time.Second,
+		},
+		Timeout: 10 * time.Second,
+	}
+
+	// 1. POST with Expect: 100-continue and Authorization header must succeed quickly without stalling.
+	postBody := bytes.Repeat([]byte(`{"payload":"x"}`), 120)
+	postReq, err := http.NewRequest(http.MethodPost, "https://"+certs.TargetHost+"/api/Operation/test", bytes.NewReader(postBody))
+	if err != nil {
+		t.Fatal(err)
+	}
+	postReq.Header.Set("Expect", "100-continue")
+	postReq.Header.Set("Authorization", "Bearer SECRET_TOKEN_12345")
+	postReq.Header.Set("Content-Type", "application/json")
+
+	postStart := time.Now()
+	postResp, err := client.Do(postReq)
+	if err != nil {
+		t.Fatalf("POST with Expect: 100-continue failed: %v", err)
+	}
+	_ = postResp.Body.Close()
+	if postResp.StatusCode != http.StatusAccepted {
+		t.Fatalf("expected 202 Accepted, got %d", postResp.StatusCode)
+	}
+	if elapsed := time.Since(postStart); elapsed > 1500*time.Millisecond {
+		t.Fatalf("POST with Expect: 100-continue stalled (%v)", elapsed)
+	}
+
+	// 2. GET /Status WITHOUT Accept-Encoding: gzip under empty plan must stay uncompressed JSON.
+	getReq1, err := http.NewRequest(http.MethodGet, "https://"+certs.TargetHost+"/api/WarSeason/801/Status", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp1, err := client.Do(getReq1)
+	if err != nil {
+		t.Fatalf("GET Status (non-gzip) failed: %v", err)
+	}
+	body1, err := io.ReadAll(resp1.Body)
+	_ = resp1.Body.Close()
+	if err != nil {
+		t.Fatalf("read Status body failed: %v", err)
+	}
+	if !sawNoAcceptEncoding {
+		t.Fatalf("expected proxy not to inject Accept-Encoding when client did not request gzip")
+	}
+	if resp1.Header.Get("Content-Encoding") != "" {
+		t.Fatalf("expected empty Content-Encoding on non-gzip passthrough, got %q", resp1.Header.Get("Content-Encoding"))
+	}
+	var doc1 map[string]any
+	if err := json.Unmarshal(body1, &doc1); err != nil {
+		t.Fatalf("expected valid uncompressed JSON on non-gzip passthrough: %v", err)
+	}
+
+	// 3. Write updated war-targets.json directly to disk (without calling UpdatePlan) -> disk sync must pick it up.
+	diskPlan := config.Plan{
+		Schema: 2,
+		Targets: []config.PlanetTarget{
+			{Planet: 268, Enabled: true, Effects: []int{1308}},
+		},
+	}
+	if err := config.SavePlan(profileDir, diskPlan); err != nil {
+		t.Fatalf("SavePlan failed: %v", err)
+	}
+
+	getReq2, err := http.NewRequest(http.MethodGet, "https://"+certs.TargetHost+"/api/WarSeason/801/Status", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp2, err := client.Do(getReq2)
+	if err != nil {
+		t.Fatalf("GET Status after disk SavePlan failed: %v", err)
+	}
+	body2, err := io.ReadAll(resp2.Body)
+	_ = resp2.Body.Close()
+	if err != nil {
+		t.Fatalf("read Status body2 failed: %v", err)
+	}
+	var doc2 map[string]any
+	if err := json.Unmarshal(body2, &doc2); err != nil {
+		t.Fatalf("unmarshal Status body2 failed: %v", err)
+	}
+	if !hasPlanetEffect(doc2, 268, 1307) || !hasPlanetEffect(doc2, 268, 1308) {
+		t.Fatalf("expected disk-synced effects [1307, 1308] on planet 268")
+	}
+
+	// 4. Verify proxy-trace.log and proxy-diagnostics.json exist, include planet 268 / 1308, and never leak tokens.
+	traceBytes, err := os.ReadFile(filepath.Join(profileDir, "proxy-trace.log"))
+	if err != nil {
+		t.Fatalf("expected proxy-trace.log written: %v", err)
+	}
+	traceText := string(traceBytes)
+	if !strings.Contains(traceText, "/api/WarSeason/801/Status") || !strings.Contains(traceText, "1308") {
+		t.Fatalf("expected trace log to contain Status path and effect 1308, got:\n%s", traceText)
+	}
+	if strings.Contains(traceText, "SECRET_TOKEN_12345") {
+		t.Fatalf("trace log leaked Authorization token!")
+	}
+
+	diagBytes, err := os.ReadFile(filepath.Join(profileDir, "proxy-diagnostics.json"))
+	if err != nil {
+		t.Fatalf("expected proxy-diagnostics.json written: %v", err)
+	}
+	diagText := string(diagBytes)
+	if !strings.Contains(diagText, `"planet": 268`) || !strings.Contains(diagText, "1308") {
+		t.Fatalf("expected diagnostics snapshot to contain planet 268 and 1308, got:\n%s", diagText)
+	}
+	if strings.Contains(diagText, "SECRET_TOKEN_12345") {
+		t.Fatalf("diagnostics snapshot leaked Authorization token!")
+	}
+}
+
+func TestProxyE2EGameClientPollingAndLocalStatusCache(t *testing.T) {
+	profileDir := t.TempDir()
+	cm, err := certs.NewManager(profileDir)
+	if err != nil {
+		t.Fatalf("NewManager failed: %v", err)
+	}
+
+	var upstreamStatusHits int
+	var upstreamGameClientHits int
+	upCert, upPool := makeUpstreamTestCert(t)
+	upstream := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/Configuration/GameClient":
+			upstreamGameClientHits++
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			w.Header().Set("Cache-Control", "public,max-age=30")
+			_, _ = w.Write([]byte(`{"pollingConfiguration":[{"id32":1370749971,"interval":300},{"id32":2401412089,"interval":300}]}`))
+		case "/api/WarSeason/801/Status":
+			upstreamStatusHits++
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			w.Header().Set("Cache-Control", "public,max-age=60")
+			if strings.Contains(strings.ToLower(r.Header.Get("Accept-Encoding")), "gzip") {
+				w.Header().Set("Content-Encoding", "gzip")
+				gz := gzip.NewWriter(w)
+				_, _ = gz.Write(assets.StatusSampleJSON)
+				_ = gz.Close()
+			} else {
+				_, _ = w.Write(assets.StatusSampleJSON)
+			}
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	upstream.TLS = &tls.Config{Certificates: []tls.Certificate{upCert}}
+	upstream.StartTLS()
+	defer upstream.Close()
+
+	planA := config.Plan{
+		Schema: 2,
+		Targets: []config.PlanetTarget{
+			{Planet: 259, Enabled: true, Effects: []int{1142}},
+		},
+	}
+	planB := config.Plan{
+		Schema: 2,
+		Targets: []config.PlanetTarget{
+			{Planet: 259, Enabled: true, Effects: []int{1202}},
+		},
+	}
+	emptyPlan := config.Plan{Schema: 2}
+
+	settings := config.DefaultSettings()
+	settings.AllowAllEffects = true
+	if settings.StatusPollSeconds != 15 {
+		t.Fatalf("expected DefaultSettings().StatusPollSeconds=15, got %d", settings.StatusPollSeconds)
+	}
+	srv := NewServer(cm, planA, settings, nil, nil)
+	srv.testUpstreamAddr = strings.TrimPrefix(upstream.URL, "https://")
+	srv.testRootCAs = upPool
+
+	port, err := srv.Start()
+	if err != nil {
+		t.Fatalf("proxy Start failed: %v", err)
+	}
+	defer srv.Stop()
+
+	caBytes, err := os.ReadFile(cm.CACertPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	clientPool := x509.NewCertPool()
+	clientPool.AppendCertsFromPEM(caBytes)
+	proxyURL, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", port))
+	client := &http.Client{
+		Transport: &http.Transport{
+			Proxy:           http.ProxyURL(proxyURL),
+			TLSClientConfig: &tls.Config{RootCAs: clientPool},
+		},
+		Timeout: 10 * time.Second,
+	}
+
+	getJSON := func(path string) (map[string]any, http.Header) {
+		t.Helper()
+		resp, err := client.Get("https://" + certs.TargetHost + path)
+		if err != nil {
+			t.Fatalf("GET %s failed: %v", path, err)
+		}
+		body, err := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		if err != nil {
+			t.Fatalf("read %s body failed: %v", path, err)
+		}
+		var doc map[string]any
+		if err := json.Unmarshal(body, &doc); err != nil {
+			t.Fatalf("decode %s JSON failed: %v", path, err)
+		}
+		return doc, resp.Header
+	}
+
+	readPollInterval := func(doc map[string]any, targetID int) int {
+		t.Helper()
+		rows, _ := asSlice(doc["pollingConfiguration"])
+		for _, r := range rows {
+			m, _ := asMap(r)
+			if id, _ := asInt(m["id32"]); id == targetID {
+				iv, _ := asInt(m["interval"])
+				return iv
+			}
+		}
+		return -1
+	}
+
+	// 1. GameClient rewrites id32=1370749971 to 15 while keeping 2401412089=300.
+	gcDoc1, gcHdr1 := getJSON("/api/Configuration/GameClient")
+	if got := readPollInterval(gcDoc1, GalacticWarStatusPollID32); got != 15 {
+		t.Fatalf("expected rewritten GalacticWarStatus interval=15, got %d", got)
+	}
+	if got := readPollInterval(gcDoc1, 2401412089); got != 300 {
+		t.Fatalf("expected sibling interval=300, got %d", got)
+	}
+	if gcHdr1.Get("Cache-Control") != "" {
+		t.Fatalf("expected GameClient Cache-Control stripped, got %q", gcHdr1.Get("Cache-Control"))
+	}
+	if srv.Stats().GameClientRewrites != 1 || upstreamGameClientHits != 1 {
+		t.Fatalf("expected GameClientRewrites=1 upstream=1, got %+v upstream=%d", srv.Stats(), upstreamGameClientHits)
+	}
+
+	// 2. First GET /Status fetches upstream and injects planA (1142).
+	stDoc1, stHdr1 := getJSON("/api/WarSeason/801/Status")
+	if !hasPlanetEffect(stDoc1, 259, 1142) {
+		t.Fatalf("expected effect 1142 on planet 259 under planA")
+	}
+	if stHdr1.Get("Cache-Control") != "" {
+		t.Fatalf("expected Status Cache-Control stripped, got %q", stHdr1.Get("Cache-Control"))
+	}
+	if upstreamStatusHits != 1 || srv.Stats().StatusUpstreamHits != 1 || srv.Stats().StatusCacheHits != 0 {
+		t.Fatalf("unexpected hit counts after first Status: upstream=%d stats=%+v", upstreamStatusHits, srv.Stats())
+	}
+
+	// 3. Hot-reload to planB -> GET /Status must serve from local cache (upstreamStatusHits stays 1) with planB effects!
+	srv.UpdatePlan(planB)
+	stDoc2, _ := getJSON("/api/WarSeason/801/Status")
+	if hasPlanetEffect(stDoc2, 259, 1142) || !hasPlanetEffect(stDoc2, 259, 1202) || !hasPlanetEffect(stDoc2, 259, 1203) {
+		t.Fatalf("expected cached Status hot-reloaded to planB (1202+1203, no 1142)")
+	}
+	if upstreamStatusHits != 1 || srv.Stats().StatusCacheHits != 1 {
+		t.Fatalf("expected Status served from local cache (upstream=1, cacheHits=1), got upstream=%d stats=%+v", upstreamStatusHits, srv.Stats())
+	}
+
+	// 4. Hot-reload to emptyPlan -> GET /Status still hits local cache and cleanly reverts to raw upstream!
+	srv.UpdatePlan(emptyPlan)
+	stDoc3, _ := getJSON("/api/WarSeason/801/Status")
+	if hasPlanetEffect(stDoc3, 259, 1142) || hasPlanetEffect(stDoc3, 259, 1202) || hasPlanetEffect(stDoc3, 259, 1203) {
+		t.Fatalf("expected cached Status cleanly reverted to raw upstream on emptyPlan")
+	}
+	if upstreamStatusHits != 1 || srv.Stats().StatusCacheHits != 2 || srv.Stats().AppliedPlanDigest != emptyPlan.Digest() {
+		t.Fatalf("expected cacheHits=2 & AppliedPlanDigest synced, got upstream=%d stats=%+v", upstreamStatusHits, srv.Stats())
+	}
+
+	// 5. Simulate 5-minute TTL expiry -> next GET /Status must refetch upstream.
+	srv.mu.Lock()
+	entry := srv.statusCache[801]
+	entry.fetchedAt = time.Now().Add(-6 * time.Minute)
+	srv.statusCache[801] = entry
+	srv.mu.Unlock()
+	srv.UpdatePlan(planA)
+	stDoc4, _ := getJSON("/api/WarSeason/801/Status")
+	if !hasPlanetEffect(stDoc4, 259, 1142) {
+		t.Fatalf("expected planA applied after cache TTL expiry")
+	}
+	if upstreamStatusHits != 2 || srv.Stats().StatusUpstreamHits != 2 {
+		t.Fatalf("expected upstream refetch after TTL expiry, got upstream=%d stats=%+v", upstreamStatusHits, srv.Stats())
+	}
+
+	// 6. Switch to official 300s -> GameClient stays 300 and Status bypasses local cache.
+	official := settings
+	official.StatusPollSeconds = 300
+	srv.UpdateSettings(official)
+	gcDoc2, _ := getJSON("/api/Configuration/GameClient")
+	if got := readPollInterval(gcDoc2, GalacticWarStatusPollID32); got != 300 {
+		t.Fatalf("expected official 300s interval untouched, got %d", got)
+	}
+	_, _ = getJSON("/api/WarSeason/801/Status")
+	if upstreamStatusHits != 3 {
+		t.Fatalf("expected 300s official mode to bypass local Status cache (upstream=3), got %d", upstreamStatusHits)
 	}
 }

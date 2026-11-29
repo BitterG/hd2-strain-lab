@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -1186,12 +1187,41 @@ func (a *App) buildProxyTab(c *ui.Context) {
 					}
 				})
 
-				ui.Row(c).Wrap().Gap(10).Children(func() {
+				ui.Row(c).Wrap().Gap(10).AlignItems(ui.Center).Children(func() {
 					ui.Textf(c, "战况命中: %d", st.StatusHits).FontSize(a.fs(11)).TextColor(TextDim)
+					if st.StatusCacheHits > 0 {
+						ui.Textf(c, "本地缓存命中: %d", st.StatusCacheHits).FontSize(a.fs(11)).TextColor(GreenOK)
+					}
 					ui.Textf(c, "改写下发: %d", st.Rewrites).FontSize(a.fs(11)).TextColor(CyanActive)
 					ui.Textf(c, "数值改写: %d", st.EffectsRewrites).FontSize(a.fs(11)).TextColor(HD2Gold)
 					ui.Textf(c, "目录数: %d", st.CatalogCount).FontSize(a.fs(11)).TextColor(TextDim)
+					if st.Running {
+						currentDigest := a.plan.Digest()
+						if st.StatusHits > 0 && st.AppliedPlanDigest == currentDigest {
+							ui.Box(c).Padding(2, 7).Radius(999).Background(GreenOK.Alpha(0.16)).Border(1, GreenOK.Alpha(0.65)).Children(func() {
+								ui.Text(c, "最新配置已送达游戏").FontSize(a.fs(10)).Bold().TextColor(GreenOK)
+							})
+						} else {
+							ui.Box(c).Padding(2, 7).Radius(999).Background(HD2GoldDim).Border(1, HD2Gold.Alpha(0.65)).Children(func() {
+								ui.Text(c, "待游戏拉取最新战况").FontSize(a.fs(10)).Bold().TextColor(HD2Gold)
+							})
+						}
+					}
 				})
+				if st.Running && !st.LastStatusAt.IsZero() {
+					currentDigest := a.plan.Digest()
+					pollSec := config.NormalizeStatusPollSeconds(a.settings.StatusPollSeconds)
+					if st.StatusHits > 0 && st.AppliedPlanDigest == currentDigest {
+						ui.Textf(c, "上次战况拉取: %s · 当前配置已同步到游戏", st.LastStatusAt.Format("15:04:05")).FontSize(a.fs(10.5)).TextColor(TextMute)
+					} else {
+						nextAt := st.LastStatusAt.Add(time.Duration(pollSec) * time.Second)
+						if pollSec < config.OfficialStatusPollSeconds {
+							ui.Textf(c, "上次战况拉取: %s · 刷新频率 %d秒（本地 5 分钟上游缓存），预计 %s 后回舰或重开星图即自动热更新", st.LastStatusAt.Format("15:04:05"), pollSec, nextAt.Format("15:04:05")).FontSize(a.fs(10.5)).TextColor(TextDim)
+						} else {
+							ui.Textf(c, "上次战况拉取: %s · 官方默认 5 分钟拉取一次，预计 %s 后回舰或重开星图即自动热更新", st.LastStatusAt.Format("15:04:05"), nextAt.Format("15:04:05")).FontSize(a.fs(10.5)).TextColor(TextDim)
+						}
+					}
+				}
 			})
 
 			// 2. Certificate Card
@@ -1311,6 +1341,43 @@ func (a *App) buildProxyTab(c *ui.Context) {
 
 				ui.Divider(c)
 
+				pollSec := config.NormalizeStatusPollSeconds(a.settings.StatusPollSeconds)
+				if pollSec < config.OfficialStatusPollSeconds {
+					ui.Textf(c, "战况拉取频率: %d秒（本地 5 分钟上游缓存）", pollSec).FontSize(a.fs(11.5)).TextColor(TextPrimary)
+				} else {
+					ui.Text(c, "战况拉取频率: 官方默认 300秒").FontSize(a.fs(11.5)).TextColor(TextPrimary)
+				}
+				ui.Row(c).Wrap().Gap(5).Children(func() {
+					pollPresets := []struct {
+						label string
+						sec   int
+					}{
+						{"15秒 (推荐)", 15},
+						{"30秒", 30},
+						{"60秒", 60},
+						{"官方 300秒", 300},
+					}
+					for _, pr := range pollPresets {
+						active := pollSec == pr.sec
+						k := c.Key(fmt.Sprintf("cfg-poll-%d", pr.sec))
+						var btn ui.Element
+						if active {
+							btn = ui.PrimaryButton(k, pr.label)
+						} else {
+							btn = ui.Button(k, pr.label)
+						}
+						if btn.Clicked() {
+							a.settings.StatusPollSeconds = pr.sec
+							_ = config.SaveSettings(a.profileDir, a.settings)
+							a.proxySrv.UpdateSettings(a.settings)
+							c.Toast(fmt.Sprintf("已将战况拉取频率设为 %d 秒（重启一次游戏生效）", pr.sec))
+						}
+					}
+				})
+				ui.Text(c, "改写 GameClient 中 GalacticWarStatus 轮询间隔加快局间热更新；启用时代理本地缓存官方原始战况 5 分钟，对官方 0 额外压力（修改后需重启一次游戏生效）。").FontSize(a.fs(10.5)).TextColor(TextMute)
+
+				ui.Divider(c)
+
 				changed := false
 				if ui.Checkbox(c.Key("chk-up"), &a.settings.UseUpstreamProxy, "经由上游 HTTP 代理访问游戏 API（配合加速器）").Changed() {
 					changed = true
@@ -1340,7 +1407,20 @@ func (a *App) buildProxyTab(c *ui.Context) {
 
 			// 5. Audit Logs
 			ui.Column(c).Padding(10).Gap(6).Radius(8).Background(BgCard).Border(1, BorderSub).Children(func() {
-				ui.Text(c, "代理审计日志").FontSize(a.fs(12)).Bold().TextColor(TextDim)
+				ui.Row(c).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
+					ui.Text(c, "代理审计日志").FontSize(a.fs(12)).Bold().TextColor(TextDim)
+					if len(st.Logs) > 0 {
+						if ui.Button(c.Key("copy-proxy-logs"), "复制日志").Clicked() {
+							c.WriteClipboardThen(strings.Join(st.Logs, "\n"), func(err error) {
+								if err != nil {
+									c.Toast("复制失败: " + err.Error())
+								} else {
+									c.Toast("已复制代理审计日志")
+								}
+							})
+						}
+					}
+				})
 				ui.Box(c).Height(130).FillWidth().Padding(8).Radius(6).Background(BgDeep).Border(1, BorderSub).Children(func() {
 					ui.Scroll(c.Key("log-scroll")).Fill().Children(func() {
 						ui.Column(c).Gap(2).Children(func() {

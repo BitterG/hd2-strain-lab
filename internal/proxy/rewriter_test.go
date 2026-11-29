@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"bytes"
 	"encoding/json"
 	"testing"
 
@@ -689,5 +690,51 @@ func TestRewriteStatusPrunesStaleCampaignAndDefenseState(t *testing.T) {
 	}
 	if len(ctx.CampaignIDs) != 0 || len(ctx.DefenseStates) != 0 {
 		t.Fatalf("expected CampaignIDs and DefenseStates cleared, got campaigns=%+v defense=%+v", ctx.CampaignIDs, ctx.DefenseStates)
+	}
+}
+
+func TestRewriteGameClientPolling(t *testing.T) {
+	raw := []byte(`{"pollingConfiguration":[{"id32":2298181301,"interval":900},{"id32":1370749971,"interval":300},{"id32":2401412089,"interval":300}],"featureConfiguration":[{"id32":3836664312,"enabled":true,"probability":100}]}`)
+
+	outOfficial, changedOff, _, err := RewriteGameClientPolling(raw, 300)
+	if err != nil {
+		t.Fatalf("official interval RewriteGameClientPolling failed: %v", err)
+	}
+	if changedOff || !bytes.Equal(outOfficial, raw) {
+		t.Fatalf("expected official 300s interval to leave GameClient untouched")
+	}
+
+	patched, changed, prev, err := RewriteGameClientPolling(raw, 15)
+	if err != nil {
+		t.Fatalf("15s RewriteGameClientPolling failed: %v", err)
+	}
+	if !changed || prev != 300 {
+		t.Fatalf("expected changed=true prev=300, got changed=%v prev=%d", changed, prev)
+	}
+
+	doc, err := decodeJSONObject(patched)
+	if err != nil {
+		t.Fatalf("decodeJSONObject patched failed: %v", err)
+	}
+	polling, _ := asSlice(doc["pollingConfiguration"])
+	if len(polling) != 3 {
+		t.Fatalf("expected 3 polling entries preserved, got %d", len(polling))
+	}
+	gotByID := make(map[int]int)
+	for _, row := range polling {
+		m, _ := asMap(row)
+		id, _ := asInt(m["id32"])
+		iv, _ := asInt(m["interval"])
+		gotByID[id] = iv
+	}
+	if gotByID[GalacticWarStatusPollID32] != 15 {
+		t.Fatalf("expected id32=%d interval=15, got %d", GalacticWarStatusPollID32, gotByID[GalacticWarStatusPollID32])
+	}
+	if gotByID[2401412089] != 300 || gotByID[2298181301] != 900 {
+		t.Fatalf("expected sibling intervals untouched, got %+v", gotByID)
+	}
+	feats, _ := asSlice(doc["featureConfiguration"])
+	if len(feats) != 1 {
+		t.Fatalf("expected featureConfiguration preserved, got %+v", feats)
 	}
 }

@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag name (e.g. v1.3.1)'
+        description: 'Release tag name (e.g. v1.4.0)'
         required: true
-        default: 'v1.3.1'
+        default: 'v1.4.0'
 
 permissions:
   contents: write
@@ -48,6 +48,62 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $tag = "${{ github.event.inputs.tag || github.ref_name }}"
+          $repo = "${{ github.repository }}"
+
+          function Get-ChangelogSection {
+            param([string]$Path, [string]$Tag, [string]$Repo)
+            $lines = Get-Content -Path $Path -Encoding utf8
+            $escaped = [regex]::Escape($Tag)
+            $inSection = $false
+            $buf = [System.Collections.Generic.List[string]]::new()
+            foreach ($line in $lines) {
+              if (-not $inSection) {
+                if ($line -match "^##\s+$escaped(\s|$|\()") {
+                  $inSection = $true
+                }
+                continue
+              }
+              if ($line -match '^##\s+') { break }
+              $buf.Add($line)
+            }
+            $body = ($buf -join "`n").Trim()
+            if (-not $body) {
+              $body = "HD2 Strain Lab $Tag"
+            }
+            $footer = @(
+              "",
+              "---",
+              '- 下载 `hd2-strain-lab.exe` 直接运行；修改战况刷新频率后重启一次游戏即可生效。',
+              "- 完整更新日志：[CHANGELOG.md](https://github.com/$Repo/blob/$Tag/CHANGELOG.md)"
+            ) -join "`n"
+            return "$body`n$footer"
+          }
+
+          # Non-destructively trim previously accumulated releases to their own single-version notes
+          $changelogLines = Get-Content -Path .\CHANGELOG.md -Encoding utf8
+          foreach ($line in $changelogLines) {
+            if ($line -match '^##\s+(v[^\s(]+)') {
+              $oldTag = $matches[1]
+              if ($oldTag -eq $tag) { continue }
+              try {
+                $ErrorActionPreference = "Continue"
+                gh release view "$oldTag" *> $null
+                $oldExists = ($LASTEXITCODE -eq 0)
+                $ErrorActionPreference = "Stop"
+                if ($oldExists) {
+                  $oldNotes = Get-ChangelogSection -Path .\CHANGELOG.md -Tag $oldTag -Repo $repo
+                  $oldNotes | Set-Content -Path .\old_release_notes.md -Encoding utf8
+                  gh release edit "$oldTag" --notes-file .\old_release_notes.md
+                }
+              } catch {
+                Write-Warning "Failed to tidy release notes for ${oldTag}: $_"
+              }
+            }
+          }
+
+          $releaseNotes = Get-ChangelogSection -Path .\CHANGELOG.md -Tag $tag -Repo $repo
+          $releaseNotes | Set-Content -Path .\release_notes.md -Encoding utf8
+
           $ErrorActionPreference = "Continue"
           gh release view "$tag" *> $null
           $exists = ($LASTEXITCODE -eq 0)
@@ -56,13 +112,13 @@ jobs:
           if ($exists) {
             gh release edit "$tag" `
               --title "HD2 Strain Lab $tag" `
-              --notes-file CHANGELOG.md `
+              --notes-file .\release_notes.md `
               --latest
             gh release upload "$tag" .\hd2-strain-lab.exe .\SHA256SUMS.txt --clobber
           } else {
             gh release create "$tag" `
               --title "HD2 Strain Lab $tag" `
-              --notes-file CHANGELOG.md `
+              --notes-file .\release_notes.md `
               --latest `
               .\hd2-strain-lab.exe `
               .\SHA256SUMS.txt

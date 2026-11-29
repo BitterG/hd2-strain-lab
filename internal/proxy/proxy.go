@@ -15,10 +15,14 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"hd2-strain-lab/assets"
@@ -27,26 +31,40 @@ import (
 )
 
 var (
-	statusPathRe  = regexp.MustCompile(`(?i)^/api/WarSeason/([0-9]+)/Status$`)
-	warInfoPathRe = regexp.MustCompile(`(?i)^/api/WarSeason/([0-9]+)/WarInfo$`)
-	effectsPathRe = regexp.MustCompile(`(?i)^/api/WarSeason/GalacticWarEffects$`)
+	statusPathRe     = regexp.MustCompile(`(?i)^/api/WarSeason/([0-9]+)/Status$`)
+	warInfoPathRe    = regexp.MustCompile(`(?i)^/api/WarSeason/([0-9]+)/WarInfo$`)
+	effectsPathRe    = regexp.MustCompile(`(?i)^/api/WarSeason/GalacticWarEffects$`)
+	gameClientPathRe = regexp.MustCompile(`(?i)^/api/Configuration/GameClient$`)
 )
+
+const defaultStatusCacheTTL = 5 * time.Minute
+
+type cachedStatusEntry struct {
+	warID     int
+	rawPlain  []byte
+	headers   http.Header
+	fetchedAt time.Time
+}
 
 // Stats holds real-time telemetry of the local proxy.
 type Stats struct {
-	Running           bool
-	Port              int
-	CRLURL            string
-	Requests          int
-	StatusHits        int
-	Rewrites          int
-	EffectsRewrites   int
-	CatalogCount      int
-	WarID             int
-	LastMessage       string
-	LastRewriteAt     time.Time
-	AppliedPlanDigest string
-	Logs              []string
+	Running            bool
+	Port               int
+	CRLURL             string
+	Requests           int
+	StatusHits         int
+	StatusCacheHits    int
+	StatusUpstreamHits int
+	Rewrites           int
+	EffectsRewrites    int
+	GameClientRewrites int
+	CatalogCount       int
+	WarID              int
+	LastMessage        string
+	LastStatusAt       time.Time
+	LastRewriteAt      time.Time
+	AppliedPlanDigest  string
+	Logs               []string
 }
 
 // Server is a pure-Go HTTP/HTTPS proxy that selectively MITMs only
@@ -61,16 +79,24 @@ type Server struct {
 	crlURL   string
 	leafCert *tls.Certificate
 
-	plan     config.Plan
-	settings config.Settings
-	rwCtx    *RewriteContext
-	stats    Stats
+	plan       config.Plan
+	settings   config.Settings
+	rwCtx      *RewriteContext
+	stats      Stats
+	profileDir string
+
+	lastPlanFileMod  time.Time
+	lastPlanFileSize int64
+	traceMu          sync.Mutex
+	connSeq          atomic.Uint64
 
 	onUpdate      func()
 	onLiveStatus  func(raw []byte)
 	onLiveEffects func(raw []byte)
 
 	lastWarInfoAttempt map[[2]int]time.Time
+	statusCacheTTL     time.Duration
+	statusCache        map[int]cachedStatusEntry
 
 	// Optional overrides used by tests to point targetHost at a local TLS test server.
 	testUpstreamAddr string
@@ -97,6 +123,8 @@ func NewServer(cm *certs.Manager, plan config.Plan, settings config.Settings, on
 		onUpdate:           onUpdate,
 		onLiveStatus:       onLiveStatus,
 		lastWarInfoAttempt: make(map[[2]int]time.Time),
+		statusCacheTTL:     defaultStatusCacheTTL,
+		statusCache:        make(map[int]cachedStatusEntry),
 		stats: Stats{
 			LastMessage: "代理未启动",
 		},
@@ -118,6 +146,20 @@ func (s *Server) SeedWarData(warID int, warInfoPlain, effectsPlain []byte) {
 func (s *Server) SetOnLiveEffects(fn func(raw []byte)) {
 	s.mu.Lock()
 	s.onLiveEffects = fn
+	s.mu.Unlock()
+}
+
+// SetProfileDir configures the profile directory used for disk plan sync and privacy-safe proxy traces.
+func (s *Server) SetProfileDir(dir string) {
+	s.mu.Lock()
+	s.profileDir = dir
+	s.mu.Unlock()
+}
+
+// InvalidateStatusCache clears any cached raw upstream Status snapshots.
+func (s *Server) InvalidateStatusCache() {
+	s.mu.Lock()
+	clear(s.statusCache)
 	s.mu.Unlock()
 }
 
@@ -155,10 +197,231 @@ func (s *Server) pruneContextLocked() {
 	}
 }
 
+func shortDigest(d string) string {
+	if len(d) > 8 {
+		return d[:8]
+	}
+	return d
+}
+
+func summarizePlan(plan config.Plan) string {
+	parts := make([]string, 0, len(plan.Targets))
+	for _, t := range plan.Targets {
+		state := ""
+		if !t.Enabled {
+			state = "(off)"
+		}
+		parts = append(parts, fmt.Sprintf("%d%s:+%d/-%d", t.Planet, state, len(t.Effects), len(t.DisabledNativeEffects)))
+	}
+	return fmt.Sprintf("targets=%d [%s] globalDis=%d overrides=%d",
+		len(plan.Targets), strings.Join(parts, ","), len(plan.DisabledGlobalEffects), len(plan.EffectValueOverrides))
+}
+
+func (s *Server) resetTraceLog() {
+	s.mu.RLock()
+	dir := s.profileDir
+	port := s.port
+	plan := s.plan.Clone()
+	s.mu.RUnlock()
+	if dir == "" {
+		return
+	}
+	path := filepath.Join(dir, "proxy-trace.log")
+	line := fmt.Sprintf("%s === session start port=%d digest=%s %s ===\n",
+		time.Now().Format("15:04:05.000"), port, shortDigest(plan.Digest()), summarizePlan(plan))
+	s.traceMu.Lock()
+	_ = os.WriteFile(path, []byte(line), 0o644)
+	s.traceMu.Unlock()
+}
+
+func (s *Server) writeTrace(format string, args ...any) {
+	s.mu.RLock()
+	dir := s.profileDir
+	s.mu.RUnlock()
+	if dir == "" {
+		return
+	}
+	path := filepath.Join(dir, "proxy-trace.log")
+	line := time.Now().Format("15:04:05.000 ") + fmt.Sprintf(format, args...) + "\n"
+	s.traceMu.Lock()
+	defer s.traceMu.Unlock()
+	if st, err := os.Stat(path); err == nil && st.Size() > 512*1024 {
+		header := time.Now().Format("15:04:05.000 ") + "=== trace log rotated (>512KB) ===\n"
+		_ = os.WriteFile(path, []byte(header), 0o644)
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		return
+	}
+	_, _ = f.WriteString(line)
+	_ = f.Close()
+}
+
+func extractEffectsByPlanet(raw []byte) map[int][]int {
+	out := make(map[int][]int)
+	if len(raw) == 0 {
+		return out
+	}
+	doc, err := decodeJSONObject(raw)
+	if err != nil {
+		return out
+	}
+	rows, ok := asSlice(doc["planetActiveEffects"])
+	if !ok {
+		return out
+	}
+	for _, r := range rows {
+		m, ok := asMap(r)
+		if !ok {
+			continue
+		}
+		pid, okP := asInt(m["index"])
+		eid, okE := asInt(m["galacticEffectId"])
+		if okP && okE {
+			out[pid] = append(out[pid], eid)
+		}
+	}
+	for pid := range out {
+		slices.Sort(out[pid])
+	}
+	return out
+}
+
+func (s *Server) writeDiagnosticsSnapshot(warID int, plan config.Plan, planDigest, appliedDigest string, statusHits, rewrites int, rawStatus, outStatus []byte, summary RewriteSummary) {
+	s.mu.RLock()
+	dir := s.profileDir
+	s.mu.RUnlock()
+	if dir == "" {
+		return
+	}
+	serverEffs := extractEffectsByPlanet(rawStatus)
+	outputEffs := extractEffectsByPlanet(outStatus)
+
+	type targetDiag struct {
+		Planet                int   `json:"planet"`
+		Enabled               bool  `json:"enabled"`
+		ConfiguredEffects     []int `json:"configured_effects"`
+		DisabledNativeEffects []int `json:"disabled_native_effects,omitempty"`
+		ServerEffects         []int `json:"server_effects"`
+		OutputEffects         []int `json:"output_effects"`
+	}
+	targetDiags := make([]targetDiag, 0, len(plan.Targets))
+	for _, t := range plan.Targets {
+		sEff := serverEffs[t.Planet]
+		if sEff == nil {
+			sEff = []int{}
+		}
+		oEff := outputEffs[t.Planet]
+		if oEff == nil {
+			oEff = []int{}
+		}
+		cEff := slices.Clone(t.Effects)
+		if cEff == nil {
+			cEff = []int{}
+		}
+		targetDiags = append(targetDiags, targetDiag{
+			Planet:                t.Planet,
+			Enabled:               t.Enabled,
+			ConfiguredEffects:     cEff,
+			DisabledNativeEffects: slices.Clone(t.DisabledNativeEffects),
+			ServerEffects:         sEff,
+			OutputEffects:         oEff,
+		})
+	}
+	payload := struct {
+		WarID             int          `json:"war_id"`
+		PlanDigest        string       `json:"plan_digest"`
+		AppliedPlanDigest string       `json:"applied_plan_digest"`
+		StatusHits        int          `json:"status_hits"`
+		Rewrites          int          `json:"rewrites"`
+		ChangedCount      int          `json:"changed_count"`
+		Updated           string       `json:"updated"`
+		Targets           []targetDiag `json:"targets"`
+	}{
+		WarID:             warID,
+		PlanDigest:        planDigest,
+		AppliedPlanDigest: appliedDigest,
+		StatusHits:        statusHits,
+		Rewrites:          rewrites,
+		ChangedCount:      summary.ChangedCount,
+		Updated:           time.Now().Format(time.RFC3339Nano),
+		Targets:           targetDiags,
+	}
+	b, err := json.MarshalIndent(payload, "", "  ")
+	if err != nil {
+		return
+	}
+	path := filepath.Join(dir, "proxy-diagnostics.json")
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+		return
+	}
+	_ = os.Rename(tmp, path)
+}
+
+func (s *Server) syncPlanFromDiskIfChanged() {
+	s.mu.RLock()
+	dir := s.profileDir
+	lastMod := s.lastPlanFileMod
+	lastSize := s.lastPlanFileSize
+	s.mu.RUnlock()
+	if dir == "" {
+		return
+	}
+	planPath := filepath.Join(dir, "war-targets.json")
+	info, err := os.Stat(planPath)
+	if err != nil {
+		return
+	}
+	if info.ModTime().Equal(lastMod) && info.Size() == lastSize {
+		return
+	}
+	loaded, err := config.LoadPlan(dir)
+	if err != nil {
+		return
+	}
+	if _, err := config.NormalizeTargets(loaded); err != nil {
+		return
+	}
+	if _, err := config.NormalizeDisabledGlobalEffects(loaded); err != nil {
+		return
+	}
+	if _, err := config.NormalizeEffectValueOverrides(loaded); err != nil {
+		return
+	}
+
+	s.mu.Lock()
+	s.lastPlanFileMod = info.ModTime()
+	s.lastPlanFileSize = info.Size()
+	if loaded.Digest() == s.plan.Digest() {
+		s.mu.Unlock()
+		return
+	}
+	s.plan = loaded.Clone()
+	s.pruneContextLocked()
+	tag := shortDigest(s.plan.Digest())
+	msg := fmt.Sprintf("从磁盘 war-targets.json 同步最新方案 [%s]", tag)
+	s.stats.LastMessage = msg
+	s.appendLogLocked(msg)
+	summaryStr := summarizePlan(s.plan)
+	s.mu.Unlock()
+
+	s.writeTrace("PLAN_DISK_SYNC digest=%s %s", tag, summaryStr)
+	s.notify()
+}
+
 func (s *Server) UpdatePlan(plan config.Plan) {
 	s.mu.Lock()
 	s.plan = plan.Clone()
 	s.pruneContextLocked()
+	tag := shortDigest(s.plan.Digest())
+	summaryStr := summarizePlan(s.plan)
+	if s.profileDir != "" {
+		if info, err := os.Stat(filepath.Join(s.profileDir, "war-targets.json")); err == nil {
+			s.lastPlanFileMod = info.ModTime()
+			s.lastPlanFileSize = info.Size()
+		}
+	}
 	var extras []string
 	if len(s.plan.DisabledGlobalEffects) > 0 {
 		extras = append(extras, fmt.Sprintf("%d 项全局取消效果", len(s.plan.DisabledGlobalEffects)))
@@ -167,12 +430,13 @@ func (s *Server) UpdatePlan(plan config.Plan) {
 		extras = append(extras, fmt.Sprintf("%d 项自定义数值覆盖", len(s.plan.EffectValueOverrides)))
 	}
 	if len(extras) > 0 {
-		s.stats.LastMessage = fmt.Sprintf("配置已更新（%d 颗启用星球，%s），等待游戏下次刷新", countEnabled(s.plan), strings.Join(extras, "，"))
+		s.stats.LastMessage = fmt.Sprintf("配置已更新（%d 颗启用星球，%s）[%s]，等待游戏下次刷新", countEnabled(s.plan), strings.Join(extras, "，"), tag)
 	} else {
-		s.stats.LastMessage = fmt.Sprintf("配置已更新（%d 颗启用星球），等待游戏下次刷新战况", countEnabled(s.plan))
+		s.stats.LastMessage = fmt.Sprintf("配置已更新（%d 颗启用星球）[%s]，等待游戏下次刷新战况", countEnabled(s.plan), tag)
 	}
 	s.appendLogLocked(s.stats.LastMessage)
 	s.mu.Unlock()
+	s.writeTrace("PLAN_UPDATE digest=%s %s", tag, summaryStr)
 	s.notify()
 }
 
@@ -220,12 +484,14 @@ func (s *Server) Start() (int, error) {
 	s.crlURL = crlURL
 	s.leafCert = leaf
 	s.running = true
+	clear(s.statusCache)
 	s.stats.Running = true
 	s.stats.Port = port
 	s.stats.CRLURL = crlURL
 	s.stats.LastMessage = fmt.Sprintf("代理运行中 127.0.0.1:%d，等待游戏连接", port)
 	s.appendLogLocked(s.stats.LastMessage)
 	s.mu.Unlock()
+	s.resetTraceLog()
 	s.notify()
 
 	go s.acceptLoop(ln)
@@ -421,12 +687,20 @@ func (s *Server) handleTargetMITM(clientConn net.Conn, br *bufio.Reader) {
 		return
 	}
 
+	connID := s.connSeq.Add(1)
+	closeReason := "normal"
+	defer func() {
+		s.writeTrace("MITM_CLOSE conn=%d reason=%s", connID, closeReason)
+	}()
+
 	wrappedClient := &bufferedConn{Conn: clientConn, r: br}
 	tlsClient := tls.Server(wrappedClient, &tls.Config{
 		Certificates: []tls.Certificate{*leaf},
 		MinVersion:   tls.VersionTLS12,
+		NextProtos:   []string{"http/1.1"},
 	})
 	if err := tlsClient.Handshake(); err != nil {
+		closeReason = "client_tls_handshake: " + err.Error()
 		s.mu.Lock()
 		s.stats.LastMessage = "客户端 TLS 握手失败（请检查是否已安装并信任本机证书）"
 		s.appendLogLocked(s.stats.LastMessage + ": " + err.Error())
@@ -435,6 +709,7 @@ func (s *Server) handleTargetMITM(clientConn net.Conn, br *bufio.Reader) {
 		return
 	}
 	defer tlsClient.Close()
+	s.writeTrace("MITM_OPEN conn=%d alpn=%q", connID, tlsClient.ConnectionState().NegotiatedProtocol)
 
 	clientReader := bufio.NewReader(tlsClient)
 	transport := &http.Transport{
@@ -454,6 +729,7 @@ func (s *Server) handleTargetMITM(clientConn net.Conn, br *bufio.Reader) {
 				ServerName: certs.TargetHost,
 				RootCAs:    rootCAs,
 				MinVersion: tls.VersionTLS12,
+				NextProtos: []string{"http/1.1"},
 			})
 			if err := tlsUp.HandshakeContext(ctx); err != nil {
 				_ = raw.Close()
@@ -461,24 +737,112 @@ func (s *Server) handleTargetMITM(clientConn net.Conn, br *bufio.Reader) {
 			}
 			return tlsUp, nil
 		},
-		DisableCompression: true,
+		DisableCompression:    true,
+		IdleConnTimeout:       30 * time.Second,
+		ExpectContinueTimeout: 2 * time.Second,
+		ResponseHeaderTimeout: 30 * time.Second,
 	}
 	defer transport.CloseIdleConnections()
 
 	for {
 		req, err := http.ReadRequest(clientReader)
 		if err != nil {
+			closeReason = "read_req: " + err.Error()
 			return
 		}
+		reqStart := time.Now()
 
 		path := req.URL.Path
 		isStatus := statusPathRe.MatchString(path)
 		isWarInfo := warInfoPathRe.MatchString(path)
 		isEffects := effectsPathRe.MatchString(path)
+		isGameClient := gameClientPathRe.MatchString(path)
+
+		reqAE := req.Header.Get("Accept-Encoding")
+		reqCC := req.Header.Get("Cache-Control")
+		reqINM := req.Header.Get("If-None-Match") != "" || req.Header.Get("If-Modified-Since") != ""
+		reqConn := req.Header.Get("Connection")
+		reqExp := req.Header.Get("Expect")
 
 		s.mu.Lock()
 		s.stats.Requests++
 		s.mu.Unlock()
+
+		if req.Method == http.MethodGet && isStatus {
+			var warID int
+			if m := statusPathRe.FindStringSubmatch(path); len(m) == 2 {
+				warID, _ = strconv.Atoi(m[1])
+			}
+			s.mu.RLock()
+			pollSec := config.NormalizeStatusPollSeconds(s.settings.StatusPollSeconds)
+			ttl := s.statusCacheTTL
+			if ttl <= 0 {
+				ttl = defaultStatusCacheTTL
+			}
+			entry, hasEntry := s.statusCache[warID]
+			s.mu.RUnlock()
+
+			if pollSec < config.OfficialStatusPollSeconds && hasEntry && len(entry.rawPlain) > 0 && !entry.fetchedAt.IsZero() && time.Since(entry.fetchedAt) < ttl {
+				if req.Body != nil {
+					_, _ = io.Copy(io.Discard, req.Body)
+					_ = req.Body.Close()
+				}
+				cacheAgeSec := int(time.Since(entry.fetchedAt).Seconds())
+				plain := bytes.Clone(entry.rawPlain)
+				s.syncPlanFromDiskIfChanged()
+				s.ensureFreshRegionReference(transport, path, plain)
+				patched, changed := s.handleStatusRewrite(plain)
+				outBody := plain
+				if changed {
+					outBody = patched
+				}
+
+				s.mu.Lock()
+				s.stats.StatusCacheHits++
+				s.mu.Unlock()
+
+				hdr := entry.headers.Clone()
+				if hdr == nil {
+					hdr = make(http.Header)
+				}
+				if hdr.Get("Content-Type") == "" {
+					hdr.Set("Content-Type", "application/json; charset=utf-8")
+				}
+				hdr.Set("Date", time.Now().UTC().Format(http.TimeFormat))
+				hdr.Set("st", strconv.FormatInt(time.Now().Unix(), 10))
+				hdr.Set("Content-Length", strconv.Itoa(len(outBody)))
+				if req.Close {
+					hdr.Set("Connection", "close")
+				} else {
+					hdr.Set("Connection", "keep-alive")
+				}
+				localResp := &http.Response{
+					Proto:         "HTTP/1.1",
+					ProtoMajor:    1,
+					ProtoMinor:    1,
+					StatusCode:    http.StatusOK,
+					Status:        "200 OK",
+					Header:        hdr,
+					ContentLength: int64(len(outBody)),
+					Body:          io.NopCloser(bytes.NewReader(outBody)),
+					Request:       req,
+					Close:         req.Close,
+				}
+				if err := localResp.Write(tlsClient); err != nil {
+					closeReason = "client_write: " + err.Error()
+					s.writeTrace("REQ conn=%d %s %s status=200 write_err=%q ms=%d cached=true cacheAgeSec=%d rebuilt=%v outLen=%d",
+						connID, req.Method, path, err.Error(), time.Since(reqStart).Milliseconds(), cacheAgeSec, changed, len(outBody))
+					return
+				}
+				s.writeTrace("REQ conn=%d %s %s status=200 ms=%d cached=true cacheAgeSec=%d rebuilt=%v outLen=%d",
+					connID, req.Method, path, time.Since(reqStart).Milliseconds(), cacheAgeSec, changed, len(outBody))
+				if req.Close {
+					closeReason = "http_close_header"
+					return
+				}
+				continue
+			}
+		}
 
 		// Prepare upstream request
 		upReq := req.Clone(context.Background())
@@ -486,17 +850,29 @@ func (s *Server) handleTargetMITM(clientConn net.Conn, br *bufio.Reader) {
 		upReq.URL.Host = certs.TargetHost
 		upReq.RequestURI = ""
 		upReq.Host = certs.TargetHost
-		if req.Method == http.MethodGet && (isStatus || isWarInfo || isEffects) {
+		if strings.EqualFold(reqExp, "100-continue") {
+			_, _ = tlsClient.Write([]byte("HTTP/1.1 100 Continue\r\n\r\n"))
+			upReq.Header.Del("Expect")
+		}
+		if req.Method == http.MethodGet && (isStatus || isWarInfo || isEffects || isGameClient) {
 			upReq.Header.Del("If-None-Match")
 			upReq.Header.Del("If-Modified-Since")
 			upReq.Header.Del("If-Match")
 			upReq.Header.Del("If-Unmodified-Since")
 			upReq.Header.Del("If-Range")
 			upReq.Header.Set("Cache-Control", "no-cache")
+			if strings.Contains(strings.ToLower(reqAE), "gzip") {
+				upReq.Header.Set("Accept-Encoding", "gzip")
+			} else {
+				upReq.Header.Del("Accept-Encoding")
+			}
 		}
 
 		resp, err := transport.RoundTrip(upReq)
 		if err != nil {
+			closeReason = "upstream_roundtrip: " + err.Error()
+			s.writeTrace("REQ conn=%d %s %s err=%q ms=%d reqAE=%q reqCC=%q reqINM=%v reqConn=%q reqExp=%q",
+				connID, req.Method, path, err.Error(), time.Since(reqStart).Milliseconds(), reqAE, reqCC, reqINM, reqConn, reqExp)
 			s.mu.Lock()
 			s.stats.LastMessage = "上游游戏 API 连接失败: " + err.Error()
 			s.appendLogLocked(s.stats.LastMessage)
@@ -509,6 +885,9 @@ func (s *Server) handleTargetMITM(clientConn net.Conn, br *bufio.Reader) {
 		rawBody, readErr := io.ReadAll(io.LimitReader(resp.Body, 32*1024*1024))
 		_ = resp.Body.Close()
 		if readErr != nil {
+			closeReason = "upstream_read_body: " + readErr.Error()
+			s.writeTrace("REQ conn=%d %s %s status=%d read_err=%q ms=%d",
+				connID, req.Method, path, resp.StatusCode, readErr.Error(), time.Since(reqStart).Milliseconds())
 			_, _ = tlsClient.Write([]byte("HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"))
 			return
 		}
@@ -516,12 +895,20 @@ func (s *Server) handleTargetMITM(clientConn net.Conn, br *bufio.Reader) {
 		outBody := rawBody
 		rebuilt := false
 
-		if resp.StatusCode == http.StatusOK && req.Method == http.MethodGet && (isStatus || isWarInfo || isEffects) {
+		if resp.StatusCode == http.StatusOK && req.Method == http.MethodGet && (isStatus || isWarInfo || isEffects || isGameClient) {
 			if isStatus || isEffects {
-				disableResponseCaching(resp)
+				stripResponseCacheHeaders(resp)
 			}
 			plain, wasGz, errGz := maybeGunzip(rawBody, resp.Header.Get("Content-Encoding"))
-			if errGz == nil {
+			if errGz != nil {
+				if isStatus {
+					s.mu.Lock()
+					s.stats.LastMessage = "战况响应解压失败: " + errGz.Error()
+					s.appendLogLocked(s.stats.LastMessage)
+					s.mu.Unlock()
+					s.notify()
+				}
+			} else {
 				switch {
 				case isEffects:
 					s.handleObservedEffects(plain)
@@ -538,6 +925,7 @@ func (s *Server) handleTargetMITM(clientConn net.Conn, br *bufio.Reader) {
 						if wasGz {
 							resp.Header.Del("Content-Encoding")
 						}
+						resp.TransferEncoding = nil
 						resp.Header.Del("Transfer-Encoding")
 						resp.Header.Set("Content-Length", strconv.Itoa(len(outBody)))
 						resp.ContentLength = int64(len(outBody))
@@ -547,7 +935,56 @@ func (s *Server) handleTargetMITM(clientConn net.Conn, br *bufio.Reader) {
 						wid, _ := strconv.Atoi(m[1])
 						s.handleObservedWarInfo(wid, plain)
 					}
+				case isGameClient:
+					s.mu.RLock()
+					pollSec := config.NormalizeStatusPollSeconds(s.settings.StatusPollSeconds)
+					s.mu.RUnlock()
+					if pollSec < config.OfficialStatusPollSeconds {
+						if patched, changed, prev, err := RewriteGameClientPolling(plain, pollSec); err == nil && changed {
+							stripResponseCacheHeaders(resp)
+							outBody = patched
+							rebuilt = true
+							if wasGz {
+								resp.Header.Del("Content-Encoding")
+							}
+							resp.TransferEncoding = nil
+							resp.Header.Del("Transfer-Encoding")
+							resp.Header.Set("Content-Length", strconv.Itoa(len(outBody)))
+							resp.ContentLength = int64(len(outBody))
+							s.mu.Lock()
+							s.stats.GameClientRewrites++
+							s.stats.LastMessage = fmt.Sprintf("已调整战况刷新频率: %ds → %ds（本地 5 分钟上游缓存）", prev, pollSec)
+							s.appendLogLocked(s.stats.LastMessage)
+							s.mu.Unlock()
+							s.writeTrace("GAMECLIENT_REWRITE id32=%d prev=%d next=%d", GalacticWarStatusPollID32, prev, pollSec)
+							go s.notify()
+						}
+					}
 				case isStatus:
+					var warID int
+					if m := statusPathRe.FindStringSubmatch(path); len(m) == 2 {
+						warID, _ = strconv.Atoi(m[1])
+					}
+					cleanHdr := resp.Header.Clone()
+					cleanHdr.Del("Content-Encoding")
+					cleanHdr.Del("Transfer-Encoding")
+					cleanHdr.Del("Content-Length")
+					cleanHdr.Del("Date")
+					cleanHdr.Del("st")
+					cleanHdr.Del("Connection")
+					s.mu.Lock()
+					s.stats.StatusUpstreamHits++
+					if warID > 0 {
+						s.statusCache[warID] = cachedStatusEntry{
+							warID:     warID,
+							rawPlain:  bytes.Clone(plain),
+							headers:   cleanHdr,
+							fetchedAt: time.Now(),
+						}
+					}
+					s.mu.Unlock()
+
+					s.syncPlanFromDiskIfChanged()
 					if s.onLiveStatus != nil {
 						s.onLiveStatus(plain)
 					}
@@ -559,23 +996,47 @@ func (s *Server) handleTargetMITM(clientConn net.Conn, br *bufio.Reader) {
 						if wasGz {
 							resp.Header.Del("Content-Encoding")
 						}
+						resp.TransferEncoding = nil
 						resp.Header.Del("Transfer-Encoding")
 						resp.Header.Set("Content-Length", strconv.Itoa(len(outBody)))
 						resp.ContentLength = int64(len(outBody))
 					}
 				}
 			}
+		} else if req.Method == http.MethodGet && isStatus {
+			s.mu.Lock()
+			s.stats.LastMessage = fmt.Sprintf("收到战况 Status HTTP %d（跳过改写）", resp.StatusCode)
+			s.appendLogLocked(s.stats.LastMessage)
+			s.mu.Unlock()
+			s.notify()
 		}
 
-		if !rebuilt && resp.Header.Get("Transfer-Encoding") == "" {
+		if !rebuilt && req.Method != http.MethodHead && len(resp.TransferEncoding) == 0 && resp.Header.Get("Transfer-Encoding") == "" &&
+			resp.StatusCode != http.StatusNoContent && resp.StatusCode != http.StatusNotModified &&
+			(resp.StatusCode < 100 || resp.StatusCode >= 200) {
 			resp.Header.Set("Content-Length", strconv.Itoa(len(outBody)))
 			resp.ContentLength = int64(len(outBody))
 		}
+		respCE := resp.Header.Get("Content-Encoding")
+		respTE := strings.Join(resp.TransferEncoding, ",")
+		respCL := resp.Header.Get("Content-Length")
+		respCC := resp.Header.Get("Cache-Control")
+		respETag := resp.Header.Get("ETag")
+		respSt := resp.Header.Get("st")
+		respConn := resp.Header.Get("Connection")
+
 		resp.Body = io.NopCloser(bytes.NewReader(outBody))
 		if err := resp.Write(tlsClient); err != nil {
+			closeReason = "client_write: " + err.Error()
+			s.writeTrace("REQ conn=%d %s %s status=%d write_err=%q ms=%d rebuilt=%v outLen=%d",
+				connID, req.Method, path, resp.StatusCode, err.Error(), time.Since(reqStart).Milliseconds(), rebuilt, len(outBody))
 			return
 		}
+		s.writeTrace("REQ conn=%d %s %s status=%d ms=%d reqAE=%q reqCC=%q reqINM=%v reqConn=%q reqExp=%q respCE=%q respTE=%q respCL=%q respCC=%q respETag=%q respSt=%q respConn=%q rebuilt=%v outLen=%d",
+			connID, req.Method, path, resp.StatusCode, time.Since(reqStart).Milliseconds(),
+			reqAE, reqCC, reqINM, reqConn, reqExp, respCE, respTE, respCL, respCC, respETag, respSt, respConn, rebuilt, len(outBody))
 		if req.Close || resp.Close {
+			closeReason = "http_close_header"
 			return
 		}
 	}
@@ -617,14 +1078,15 @@ func (s *Server) handleObservedEffects(plain []byte) {
 	s.notify()
 }
 
-func disableResponseCaching(resp *http.Response) {
+func stripResponseCacheHeaders(resp *http.Response) {
 	resp.Header.Del("ETag")
 	resp.Header.Del("Last-Modified")
 	resp.Header.Del("Expires")
 	resp.Header.Del("Pragma")
+	resp.Header.Del("Age")
+	resp.Header.Del("Cache-Control")
 	resp.Header.Del("Content-MD5")
 	resp.Header.Del("Digest")
-	resp.Header.Set("Cache-Control", "no-store, no-cache, must-revalidate")
 }
 
 func (s *Server) handleEffectsRewrite(plain []byte) ([]byte, bool) {
@@ -780,7 +1242,6 @@ func (s *Server) handleStatusRewrite(plain []byte) ([]byte, bool) {
 	patched, summary, err := RewriteStatus(plain, plan, localCtx)
 
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if incomingWarID > 0 {
 		s.stats.WarID = incomingWarID
 	}
@@ -788,33 +1249,61 @@ func (s *Server) handleStatusRewrite(plain []byte) ([]byte, bool) {
 		s.rwCtx.CampaignIDs = localCtx.CampaignIDs
 		s.rwCtx.DefenseStates = localCtx.DefenseStates
 	}
+	tag := shortDigest(planDigest)
 	if err != nil {
 		s.stats.LastMessage = "战况改写跳过: " + err.Error()
 		s.appendLogLocked(s.stats.LastMessage)
+		s.mu.Unlock()
+		s.writeTrace("STATUS_REWRITE_ERR war=%d digest=%s err=%q", incomingWarID, tag, err.Error())
 		go s.notify()
 		return plain, false
 	}
+
+	now := time.Now()
+	outForDiag := plain
+	s.stats.LastStatusAt = now
 	if summary.ChangedCount > 0 {
+		outForDiag = patched
 		s.stats.Rewrites++
-		s.stats.LastRewriteAt = time.Now()
+		s.stats.LastRewriteAt = now
 		s.stats.AppliedPlanDigest = planDigest
 		if summary.PlanetsPatched == 0 {
-			s.stats.LastMessage = fmt.Sprintf("已下发改写 #%d（全局效果 -%d，共 %d 处变更）",
-				s.stats.Rewrites, summary.EffectsRemoved, summary.ChangedCount)
+			s.stats.LastMessage = fmt.Sprintf("已下发改写 #%d（全局效果 -%d，共 %d 处变更）[%s]",
+				s.stats.Rewrites, summary.EffectsRemoved, summary.ChangedCount, tag)
 		} else {
-			s.stats.LastMessage = fmt.Sprintf("已下发改写 #%d（%d 颗星球，+%d / -%d 效果，共 %d 处变更）",
-				s.stats.Rewrites, summary.PlanetsPatched, summary.EffectsAdded, summary.EffectsRemoved, summary.ChangedCount)
+			s.stats.LastMessage = fmt.Sprintf("已下发改写 #%d（%d 颗星球，+%d / -%d 效果，共 %d 处变更）[%s]",
+				s.stats.Rewrites, summary.PlanetsPatched, summary.EffectsAdded, summary.EffectsRemoved, summary.ChangedCount, tag)
 		}
 		s.appendLogLocked(s.stats.LastMessage)
-		go s.notify()
+	} else {
+		prevDigest := s.stats.AppliedPlanDigest
+		s.stats.AppliedPlanDigest = planDigest
+		if countEnabled(plan) == 0 && len(plan.DisabledGlobalEffects) == 0 {
+			s.stats.LastMessage = fmt.Sprintf("收到战况 Status（已启用 0 颗星球，透传原样）[%s]", tag)
+		} else {
+			s.stats.LastMessage = fmt.Sprintf("收到战况 Status（配置已生效或无需新增变更）[%s]", tag)
+		}
+		if prevDigest != planDigest {
+			s.appendLogLocked(s.stats.LastMessage)
+		}
+	}
+	statusHits := s.stats.StatusHits
+	rewrites := s.stats.Rewrites
+	appliedDigest := s.stats.AppliedPlanDigest
+	s.mu.Unlock()
+
+	s.writeDiagnosticsSnapshot(incomingWarID, plan, planDigest, appliedDigest, statusHits, rewrites, plain, outForDiag, summary)
+	effs := extractEffectsByPlanet(outForDiag)
+	targetEffs := make([]string, 0, len(plan.Targets))
+	for _, t := range plan.Targets {
+		targetEffs = append(targetEffs, fmt.Sprintf("%d:%v", t.Planet, effs[t.Planet]))
+	}
+	s.writeTrace("STATUS_REWRITE war=%d digest=%s changed=%d (+%d/-%d) targets=[%s]",
+		incomingWarID, tag, summary.ChangedCount, summary.EffectsAdded, summary.EffectsRemoved, strings.Join(targetEffs, " "))
+	go s.notify()
+	if summary.ChangedCount > 0 {
 		return patched, true
 	}
-	if countEnabled(plan) == 0 && len(plan.DisabledGlobalEffects) == 0 {
-		s.stats.LastMessage = fmt.Sprintf("收到战况 Status（已启用 0 颗星球，透传原样）")
-	} else {
-		s.stats.LastMessage = fmt.Sprintf("收到战况 Status（配置已生效或无需新增变更）")
-	}
-	go s.notify()
 	return plain, false
 }
 
