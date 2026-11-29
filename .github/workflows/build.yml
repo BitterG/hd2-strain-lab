@@ -23,9 +23,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 10
-          fetch-tags: true
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -56,68 +53,22 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
-      - name: Publish rolling Latest Release
+      - name: Remove legacy nightly rolling release if present
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $ErrorActionPreference = "Stop"
-          $shortSha = "${{ github.sha }}".Substring(0, 7)
-          $buildTime = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss 'UTC'")
-          $recentCommits = (git log -n 5 --pretty=format:"- %h %s") -join "`n"
-          $vTags = @(git tag --points-at HEAD "v*")
-          $hasVersionTag = ($vTags.Count -gt 0)
-
-          $notes = @(
-            'Rolling build from `main`.',
-            "",
-            ('- **Commit**: `' + "${{ github.sha }}" + '` (' + $shortSha + ')'),
-            "- **Built**: $buildTime",
-            "",
-            "### Recent Commits",
-            $recentCommits
-          ) -join "`n"
-          $notes | Set-Content -Path .\nightly_notes.md -Encoding utf8
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -f nightly
-          git push -f origin refs/tags/nightly
-
           $ErrorActionPreference = "Continue"
           gh release view nightly *> $null
-          $exists = ($LASTEXITCODE -eq 0)
-          $ErrorActionPreference = "Stop"
-
-          if ($exists) {
-            if ($hasVersionTag) {
-              gh release edit nightly `
-                --title "HD2 Strain Lab Latest (Rolling)" `
-                --notes-file .\nightly_notes.md `
-                --prerelease=true
-            } else {
-              gh release edit nightly `
-                --title "HD2 Strain Lab Latest (Rolling)" `
-                --notes-file .\nightly_notes.md `
-                --prerelease=false `
-                --latest
-            }
-            gh release upload nightly .\hd2-strain-lab.exe .\SHA256SUMS.txt --clobber
+          if ($LASTEXITCODE -eq 0) {
+            $ErrorActionPreference = "Stop"
+            gh release delete nightly --yes --cleanup-tag
           } else {
-            if ($hasVersionTag) {
-              gh release create nightly `
-                --title "HD2 Strain Lab Latest (Rolling)" `
-                --notes-file .\nightly_notes.md `
-                --prerelease `
-                .\hd2-strain-lab.exe `
-                .\SHA256SUMS.txt
-            } else {
-              gh release create nightly `
-                --title "HD2 Strain Lab Latest (Rolling)" `
-                --notes-file .\nightly_notes.md `
-                --latest `
-                .\hd2-strain-lab.exe `
-                .\SHA256SUMS.txt
+            $hasTag = @(git ls-remote --tags origin refs/tags/nightly)
+            if ($hasTag.Count -gt 0) {
+              $ErrorActionPreference = "Stop"
+              git push origin :refs/tags/nightly
             }
           }
+          exit 0
