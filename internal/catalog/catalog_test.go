@@ -309,3 +309,63 @@ func TestCatalogCategoriesAndCorrectedLabels(t *testing.T) {
 		}
 	}
 }
+
+func TestPlanetMetadataAndLiveRegionMerge(t *testing.T) {
+	g, err := LoadEmbedded()
+	if err != nil {
+		t.Fatalf("LoadEmbedded failed: %v", err)
+	}
+	if len(g.BiomeOptions) == 0 || len(g.HazardOptions) == 0 {
+		t.Fatalf("expected non-empty BiomeOptions and HazardOptions, got biomes=%d hazards=%d", len(g.BiomeOptions), len(g.HazardOptions))
+	}
+
+	se := g.PlanetsByID[0]
+	if se == nil || se.BiomeZH != "超级地球都市" {
+		t.Fatalf("expected Super Earth biome 超级地球都市, got %+v", se)
+	}
+	if len(se.Regions) != 7 {
+		t.Fatalf("expected 7 regions on Super Earth (#0), got %d", len(se.Regions))
+	}
+	var seNames []string
+	for _, reg := range se.Regions {
+		seNames = append(seNames, reg.ShortName())
+	}
+	if !slices.Contains(seNames, "鹰都") || !slices.Contains(seNames, "仰齐浜") {
+		t.Fatalf("expected Super Earth regions to contain 鹰都 and 仰齐浜, got %v", seNames)
+	}
+
+	klen := g.PlanetsByID[1]
+	if klen == nil || klen.BiomeZH != "沙漠沙丘" {
+		t.Fatalf("expected planet #1 biome 沙漠沙丘, got %+v", klen)
+	}
+	for _, want := range []string{"极寒", "酷热", "沙尘暴"} {
+		if !slices.Contains(klen.HazardsZH, want) {
+			t.Fatalf("expected planet #1 hazards to contain %q, got %v", want, klen.HazardsZH)
+		}
+	}
+
+	cyb := g.PlanetsByID[260]
+	if cyb == nil || len(cyb.Regions) != 8 {
+		t.Fatalf("expected 8 regions on Cyberstan (#260), got %+v", cyb)
+	}
+	if cyb.Regions[0].ShortName() != "超越巨型工厂" {
+		t.Fatalf("expected Cyberstan region 0 to be 超越巨型工厂, got %q", cyb.Regions[0].ShortName())
+	}
+
+	st := []byte(`{
+		"warId": 801,
+		"time": 88000000,
+		"planetStatus": [{"index": 0, "owner": 1, "health": 1000000, "players": 500, "position": {"x": 0, "y": 0}}],
+		"planetActiveEffects": [],
+		"planetRegions": [
+			{"planetIndex": 0, "regionIndex": 6, "owner": 4, "health": 300000, "regerPerSecond": 0.5, "availabilityFactor": 1.0, "isAvailable": true, "players": 4321}
+		]
+	}`)
+	if err := g.ApplyStatusBytes(st, "region-test"); err != nil {
+		t.Fatalf("ApplyStatusBytes failed: %v", err)
+	}
+	eq := g.PlanetsByID[0].Regions[6]
+	if !eq.HasLiveStatus || !eq.IsAvailable || eq.Owner != 4 || eq.Players != 4321 || math.Abs(eq.LiberationPct()-50.0) > 0.1 {
+		t.Fatalf("unexpected merged live region status for Equality-on-Sea: %+v", eq)
+	}
+}

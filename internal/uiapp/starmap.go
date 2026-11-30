@@ -5,6 +5,7 @@ import (
 	"math"
 	"math/rand/v2"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -545,6 +546,15 @@ func (a *App) buildStarMap(c *ui.Context) {
 	for _, id := range a.selectedIDs {
 		selectedSet[id] = true
 	}
+	filtering := a.hasActivePlanetFilter()
+	var matchSet map[int]bool
+	if filtering {
+		filtered := a.filteredPlanets()
+		matchSet = make(map[int]bool, len(filtered))
+		for _, fp := range filtered {
+			matchSet[fp.ID] = true
+		}
+	}
 
 	var hoveredSector *catalog.SectorInfo
 	if m.HoveredID >= 0 {
@@ -722,16 +732,25 @@ func (a *App) buildStarMap(c *ui.Context) {
 				}
 				isSelected := selectedSet[pl.ID]
 				isHovered := m.HoveredID == pl.ID
+				matched := !filtering || matchSet[pl.ID]
 				tgt, hasTarget := targetMap[pl.ID]
 				if isSelected {
 					rad += 1.8
 				}
 
+				if !matched {
+					col = col.Alpha(0.16)
+				}
+
 				// Outer glow
+				glowAlpha := float32(0.40)
+				if !matched {
+					glowAlpha = 0.12
+				}
 				glowR := rad * 2.2
 				p.FillRadialGradient(ui.Rect{X: sx - glowR, Y: sy - glowR, W: 2 * glowR, H: 2 * glowR}, ui.RadialGradient{
 					Stops: []ui.GradientStop{
-						{Color: col.Alpha(0.40), At: 0},
+						{Color: col.Alpha(glowAlpha), At: 0},
 						{Color: col.Alpha(0), At: 1},
 					},
 				}, glowR)
@@ -750,6 +769,11 @@ func (a *App) buildStarMap(c *ui.Context) {
 				} else if pl.HasCampaign {
 					cr := rad + 2.8
 					p.Stroke(ui.Rect{X: sx - cr, Y: sy - cr, W: 2 * cr, H: 2 * cr}, HD2Gold.Alpha(0.82), cr, 1.2)
+				}
+
+				if filtering && matched && !isSelected {
+					fr := rad + 4.4
+					p.Stroke(ui.Rect{X: sx - fr, Y: sy - fr, W: 2 * fr, H: 2 * fr}, HD2Gold.Alpha(0.65), fr, 1.3)
 				}
 
 				if hasTarget {
@@ -772,7 +796,8 @@ func (a *App) buildStarMap(c *ui.Context) {
 				p.Fill(ui.Rect{X: sx - rad, Y: sy - rad, W: 2 * rad, H: 2 * rad}, col, rad)
 				p.Stroke(ui.Rect{X: sx - rad, Y: sy - rad, W: 2 * rad, H: 2 * rad}, ui.RGBA(8, 12, 20, 0.72), rad, 1.0)
 
-				if m.ShowLabels && (isSelected || isHovered || hasTarget || special || m.Zoom >= 1.85 || (pl.Players >= 2000 && m.Zoom >= 1.15)) {
+				showMatchLbl := filtering && matched && len(matchSet) <= 25
+				if m.ShowLabels && ((matched && (isSelected || isHovered || hasTarget || special || showMatchLbl || m.Zoom >= 1.85 || (pl.Players >= 2000 && m.Zoom >= 1.15))) || isSelected || isHovered) {
 					lbl := pl.DisplayName()
 					fontSize := a.fs(10.5)
 					lblCol := TextPrimary
@@ -910,7 +935,11 @@ func (a *App) buildSectorCard(c *ui.Context, sec *catalog.SectorInfo) {
 		ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
 			ui.Box(c).Size(10, 10).Radius(5).Background(domCol)
 			ui.Text(c, sec.Name+"星区").FontSize(a.fs(14)).Bold().TextColor(TextPrimary).Grow(1)
-			ui.Textf(c, "%d 星", sec.PlanetCount).FontSize(a.fs(11)).TextColor(TextMute)
+			if sec.RegionCount > 0 {
+				ui.Textf(c, "%d 星 · %d 城", sec.PlanetCount, sec.RegionCount).FontSize(a.fs(11)).TextColor(TextMute)
+			} else {
+				ui.Textf(c, "%d 星", sec.PlanetCount).FontSize(a.fs(11)).TextColor(TextMute)
+			}
 		})
 		ui.Row(c).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 			ui.Text(c, "星区解放度").FontSize(a.fs(11)).TextColor(TextDim)
@@ -943,12 +972,28 @@ func (a *App) buildSectorCard(c *ui.Context, sec *catalog.SectorInfo) {
 	})
 }
 
+func truncateRunes(s string, maxLen int) string {
+	r := []rune(s)
+	if len(r) <= maxLen {
+		return s
+	}
+	if maxLen <= 1 {
+		return string(r[:maxLen])
+	}
+	return string(r[:maxLen-1]) + "…"
+}
+
 func (a *App) paintHoverTooltip(p *ui.Painter, r ui.Rect, hp *catalog.Planet, targetMap map[int]config.PlanetTarget) {
 	s := a.panelScale(1.0, 1.35)
-	cardW := float32(222) * s
-	cardH := float32(120) * s
-	if _, ok := targetMap[hp.ID]; ok {
-		cardH = float32(138) * s
+	cardW := float32(252) * s
+	hasRegions := len(hp.Regions) > 0
+	tgt, hasTarget := targetMap[hp.ID]
+	cardH := float32(138) * s
+	if hasRegions {
+		cardH += float32(18) * s
+	}
+	if hasTarget {
+		cardH += float32(18) * s
 	}
 	tx := r.X + mClamp(a.starMap.PointerX+14, 8, r.W-cardW-10)
 	ty := r.Y + mClamp(a.starMap.PointerY-14, 8, r.H-cardH-12)
@@ -963,28 +1008,51 @@ func (a *App) paintHoverTooltip(p *ui.Painter, r ui.Rect, hp *catalog.Planet, ta
 		sub += " · " + hp.SectorZH + "星区"
 	}
 	p.Text(card.X+10, card.Y+26*s, sub, a.fs(10.5), TextDim)
+	envLine := truncateRunes(fmt.Sprintf("地貌: %s · 天气: %s", hp.BiomeDisplay(), hp.HazardsSummary()), 30)
+	p.Text(card.X+10, card.Y+44*s, envLine, a.fs(10.5), CyanBright)
+
 	pctLbl := "解放"
 	if hp.IsDefense {
 		pctLbl = "防守"
 	}
-	p.Text(card.X+10, card.Y+45*s, fmt.Sprintf("归属: %s   %s: %.1f%%", catalog.FactionNameZH(hp.Owner), pctLbl, hp.LiberationPct()), a.fs(11), TextPrimary)
-	p.Text(card.X+10, card.Y+63*s, fmt.Sprintf("在线: %d 人   原版效果: %d 项", hp.Players, len(hp.ActiveEffects)), a.fs(11), TextDim)
+	p.Text(card.X+10, card.Y+62*s, fmt.Sprintf("归属: %s   %s: %.1f%%", catalog.FactionNameZH(hp.Owner), pctLbl, hp.LiberationPct()), a.fs(11), TextPrimary)
+	infoLine := fmt.Sprintf("在线: %d 人   原版效果: %d 项", hp.Players, len(hp.ActiveEffects))
+	if hasRegions {
+		infoLine += fmt.Sprintf("   城市: %d 处", len(hp.Regions))
+	}
+	p.Text(card.X+10, card.Y+80*s, infoLine, a.fs(10.5), TextDim)
 
-	barBg := ui.Rect{X: card.X + 10, Y: card.Y + 84*s, W: card.W - 20, H: 4}
+	barBg := ui.Rect{X: card.X + 10, Y: card.Y + 100*s, W: card.W - 20, H: 4}
 	p.Fill(barBg, ui.RGBA(255, 255, 255, 0.12), 2)
 	libFrac := float32(hp.LiberationPct() / 100.0)
 	p.Fill(ui.Rect{X: barBg.X, Y: barBg.Y, W: barBg.W * libFrac, H: 4}, FactionColor(hp.Owner), 2)
 
-	if tgt, ok := targetMap[hp.ID]; ok {
+	curY := card.Y + 112*s
+	if hasRegions {
+		var regNames []string
+		for i, reg := range hp.Regions {
+			if i >= 3 {
+				break
+			}
+			regNames = append(regNames, reg.ShortName())
+		}
+		regLine := "分区: " + strings.Join(regNames, "、")
+		if len(hp.Regions) > 3 {
+			regLine += fmt.Sprintf(" 等%d处", len(hp.Regions))
+		}
+		p.Text(card.X+10, curY, truncateRunes(regLine, 30), a.fs(10), CyanActive)
+		curY += 18 * s
+	}
+
+	if hasTarget {
 		state := "已配置（启用）"
 		if !tgt.Enabled {
 			state = "已配置（暂停）"
 		}
-		p.Text(card.X+10, card.Y+96*s, fmt.Sprintf("%s · +%d / -%d 效果", state, len(tgt.Effects), len(tgt.DisabledNativeEffects)), a.fs(11), CyanActive)
-		p.Text(card.X+10, card.Y+115*s, "单击选中编辑 · Ctrl+单击多选", a.fs(10), TextMute)
-	} else {
-		p.Text(card.X+10, card.Y+96*s, "单击选中配置 · Ctrl+单击多选", a.fs(10), TextMute)
+		p.Text(card.X+10, curY, fmt.Sprintf("%s · +%d / -%d 效果", state, len(tgt.Effects), len(tgt.DisabledNativeEffects)), a.fs(11), CyanActive)
+		curY += 18 * s
 	}
+	p.Text(card.X+10, curY, "单击选中配置 · Ctrl+单击多选", a.fs(10), TextMute)
 }
 
 func mClamp(v, lo, hi float32) float32 {

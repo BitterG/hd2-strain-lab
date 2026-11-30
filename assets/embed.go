@@ -17,5 +17,8 @@ var StarmapJSON []byte
 //go:embed waypoints.json
 var WaypointsJSON []byte
 
+//go:embed planet_metadata.json
+var PlanetMetadataJSON []byte
+
 //go:embed app_icon.png
 var AppIconPNG []byte

@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -52,34 +54,133 @@ type Effect struct {
 	Experimental bool     `json:"experimental"`
 }
 
+// PlanetRegion represents a city or megafactory sector on a planet.
+type PlanetRegion struct {
+	PlanetIndex        int     `json:"planet_index"`
+	RegionIndex        int     `json:"region_index"`
+	SettingsHash       uint64  `json:"settings_hash"`
+	NameEN             string  `json:"name_en"`
+	NameZH             string  `json:"name_zh"`
+	TypeEN             string  `json:"type_en"`
+	TypeZH             string  `json:"type_zh"`
+	FactionEN          string  `json:"faction_en"`
+	FactionZH          string  `json:"faction_zh"`
+	RegionSize         int     `json:"region_size"`
+	MaxHealth          float64 `json:"max_health"`
+	HasLiveStatus      bool    `json:"has_live_status"`
+	Owner              int     `json:"owner"`
+	Health             float64 `json:"health"`
+	Players            int     `json:"players"`
+	IsAvailable        bool    `json:"is_available"`
+	AvailabilityFactor float64 `json:"availability_factor"`
+}
+
+func (r PlanetRegion) ShortName() string {
+	if r.NameZH != "" {
+		return r.NameZH
+	}
+	if r.NameEN != "" {
+		return r.NameEN
+	}
+	return fmt.Sprintf("分区 #%d", r.RegionIndex)
+}
+
+func (r PlanetRegion) DisplayName() string {
+	if r.NameZH != "" && r.NameEN != "" {
+		return fmt.Sprintf("%s (%s)", r.NameZH, r.NameEN)
+	}
+	return r.ShortName()
+}
+
+func (r PlanetRegion) SizeLabelZH() string {
+	if r.TypeZH != "" {
+		return r.TypeZH
+	}
+	switch r.RegionSize {
+	case 0:
+		return "定居点"
+	case 1:
+		return "城镇"
+	case 2:
+		return "城市"
+	case 3:
+		return "大都市"
+	default:
+		return "分区"
+	}
+}
+
+func (r PlanetRegion) LiberationPct() float64 {
+	if !r.HasLiveStatus || r.MaxHealth <= 0 {
+		return 0
+	}
+	if r.Owner == FactionHumans {
+		return 100
+	}
+	v := (1.0 - r.Health/r.MaxHealth) * 100.0
+	if v < 0 {
+		return 0
+	}
+	if v > 100 {
+		return 100
+	}
+	return v
+}
+
 type Planet struct {
-	ID            int     `json:"id"`
-	NameEN        string  `json:"en"`
-	NameZH        string  `json:"zh"`
-	SectorEN      string  `json:"sector_en"`
-	SectorZH      string  `json:"sector_zh"`
-	X             float64 `json:"x"`
-	Y             float64 `json:"y"`
-	Owner         int     `json:"owner"`
-	InitialOwner  int     `json:"initial_owner"`
-	Health        float64 `json:"health"`
-	MaxHealth     float64 `json:"max_health"`
-	Players       int     `json:"players"`
-	RegenPerSec   float64 `json:"regen_per_sec"`
-	ActiveEffects []int   `json:"active_effects"`
-	HasCampaign    bool    `json:"has_campaign"`
-	CampaignType   int     `json:"campaign_type"`
-	CampaignRace   int     `json:"campaign_race"`
-	CampaignCount  int     `json:"campaign_count"`
-	IsDefense      bool    `json:"is_defense"`
-	EventHealth      float64 `json:"event_health"`
-	EventMaxHealth   float64 `json:"event_max_health"`
-	Waypoints        []int   `json:"waypoints"`
-	HasNativeRegions bool    `json:"has_native_regions"`
-	Hidden           bool    `json:"hidden"`
-	InGloom          bool    `json:"in_gloom"`
-	InTCS            bool    `json:"in_tcs"`
-	Unlisted         bool    `json:"unlisted"`
+	ID               int            `json:"id"`
+	NameEN           string         `json:"en"`
+	NameZH           string         `json:"zh"`
+	SectorEN         string         `json:"sector_en"`
+	SectorZH         string         `json:"sector_zh"`
+	X                float64        `json:"x"`
+	Y                float64        `json:"y"`
+	Owner            int            `json:"owner"`
+	InitialOwner     int            `json:"initial_owner"`
+	Health           float64        `json:"health"`
+	MaxHealth        float64        `json:"max_health"`
+	Players          int            `json:"players"`
+	RegenPerSec      float64        `json:"regen_per_sec"`
+	ActiveEffects    []int          `json:"active_effects"`
+	HasCampaign      bool           `json:"has_campaign"`
+	CampaignType     int            `json:"campaign_type"`
+	CampaignRace     int            `json:"campaign_race"`
+	CampaignCount    int            `json:"campaign_count"`
+	IsDefense        bool           `json:"is_defense"`
+	EventHealth      float64        `json:"event_health"`
+	EventMaxHealth   float64        `json:"event_max_health"`
+	Waypoints        []int          `json:"waypoints"`
+	HasNativeRegions bool           `json:"has_native_regions"`
+	BiomeKey         string         `json:"biome_key"`
+	BiomeEN          string         `json:"biome_en"`
+	BiomeZH          string         `json:"biome_zh"`
+	HazardKeys       []string       `json:"hazard_keys"`
+	HazardsZH        []string       `json:"hazards_zh"`
+	Regions          []PlanetRegion `json:"regions"`
+	Hidden           bool           `json:"hidden"`
+	InGloom          bool           `json:"in_gloom"`
+	InTCS            bool           `json:"in_tcs"`
+	Unlisted         bool           `json:"unlisted"`
+}
+
+func (p *Planet) BiomeDisplay() string {
+	if p == nil {
+		return "未知地貌"
+	}
+	if p.BiomeZH != "" {
+		return p.BiomeZH
+	}
+	if p.BiomeEN != "" {
+		return p.BiomeEN
+	}
+	return "未知地貌"
+}
+
+func (p *Planet) HazardsSummary() string {
+	if p == nil || len(p.HazardsZH) == 0 {
+		return "无特殊天气"
+	}
+	return strings.Join(p.HazardsZH, " / ")
 }
 
 // InferEnemyRace returns the planet's active or native enemy faction (2=Terminids, 3=Automatons, 4=Illuminate).
@@ -155,6 +256,7 @@ type BattleRoute struct {
 type SectorInfo struct {
 	Name        string
 	PlanetCount int
+	RegionCount int
 	LibPct      float64
 	EnemyRaces  []int
 	Dominant    int // 1 if all Humans, else dominant enemy race
@@ -162,6 +264,34 @@ type SectorInfo struct {
 	CentroidX   float64
 	CentroidY   float64
 	Rings       [][][2]float64 // Outer boundary rings in galaxy coordinates
+}
+
+type regionMetaEntry struct {
+	NameEN    string `json:"name_en"`
+	NameZH    string `json:"name_zh"`
+	Type      string `json:"type"`
+	TypeZH    string `json:"type_zh"`
+	Faction   string `json:"faction"`
+	FactionZH string `json:"faction_zh"`
+}
+
+type planetMetadataFile struct {
+	Source string `json:"source"`
+	Biomes map[string]struct {
+		NameEN string `json:"name_en"`
+		NameZH string `json:"name_zh"`
+		Desc   string `json:"desc"`
+	} `json:"biomes"`
+	Hazards map[string]struct {
+		NameEN string `json:"name_en"`
+		NameZH string `json:"name_zh"`
+		Desc   string `json:"desc"`
+	} `json:"hazards"`
+	Planets map[string]struct {
+		Biome   string   `json:"biome"`
+		Hazards []string `json:"hazards"`
+	} `json:"planets"`
+	Regions map[string]regionMetaEntry `json:"regions"`
 }
 
 type GalaxyData struct {
@@ -179,6 +309,9 @@ type GalaxyData struct {
 	LiveEffectValueTypes map[int][2]int
 	GlobalEffects        []int
 	GroupLabels          []string // Ordered group labels for effect picker
+	BiomeOptions         []string
+	HazardOptions        []string
+	regionMeta           map[uint64]regionMetaEntry
 	LastUpdatedAt        time.Time
 	LiveSourceNote       string
 }
@@ -355,6 +488,15 @@ type waypointsFile struct {
 	Waypoints map[string][]int `json:"waypoints"`
 }
 
+type warInfoRegion struct {
+	PlanetIndex  int     `json:"planetIndex"`
+	RegionIndex  int     `json:"regionIndex"`
+	SettingsHash uint64  `json:"settingsHash"`
+	MaxHealth    float64 `json:"maxHealth"`
+	RegionSize   int     `json:"regionSize"`
+	Flags        int     `json:"flags"`
+}
+
 type warInfoJSON struct {
 	WarID         int `json:"warId"`
 	LayoutVersion int `json:"layoutVersion"`
@@ -370,11 +512,7 @@ type warInfoJSON struct {
 		Disabled     bool    `json:"disabled"`
 		InitialOwner int     `json:"initialOwner"`
 	} `json:"planetInfos"`
-	PlanetRegions []struct {
-		PlanetIndex int     `json:"planetIndex"`
-		RegionIndex int     `json:"regionIndex"`
-		MaxHealth   float64 `json:"maxHealth"`
-	} `json:"planetRegions"`
+	PlanetRegions []warInfoRegion `json:"planetRegions"`
 }
 
 type statusJSON struct {
@@ -426,6 +564,16 @@ type statusJSON struct {
 		ActiveEffectIDs []int  `json:"activeEffectIds"`
 		Flags           int    `json:"flags"`
 	} `json:"spaceStations"`
+	PlanetRegions []struct {
+		PlanetIndex        int     `json:"planetIndex"`
+		RegionIndex        int     `json:"regionIndex"`
+		Owner              int     `json:"owner"`
+		Health             float64 `json:"health"`
+		RegerPerSecond     float64 `json:"regerPerSecond"`
+		AvailabilityFactor float64 `json:"availabilityFactor"`
+		IsAvailable        bool    `json:"isAvailable"`
+		Players            int     `json:"players"`
+	} `json:"planetRegions"`
 }
 
 // LoadEmbedded builds the complete initial GalaxyData from bundled offline assets.
@@ -446,6 +594,10 @@ func buildGalaxyData(warInfoRaw, statusRaw []byte, sourceNote string) (*GalaxyDa
 	if err := json.Unmarshal(assets.WaypointsJSON, &wp); err != nil {
 		return nil, fmt.Errorf("解析 waypoints.json 失败: %w", err)
 	}
+	var pm planetMetadataFile
+	if err := json.Unmarshal(assets.PlanetMetadataJSON, &pm); err != nil {
+		return nil, fmt.Errorf("解析 planet_metadata.json 失败: %w", err)
+	}
 	var wi warInfoJSON
 	if err := json.Unmarshal(warInfoRaw, &wi); err != nil {
 		return nil, fmt.Errorf("解析 WarInfo 失败: %w", err)
@@ -464,8 +616,14 @@ func buildGalaxyData(warInfoRaw, statusRaw []byte, sourceNote string) (*GalaxyDa
 		EffectsByID:          make(map[int]Effect, len(wc.Effects)),
 		LiveEffectValues:     make(map[int][2]int, len(wc.Effects)),
 		LiveEffectValueTypes: make(map[int][2]int, len(wc.Effects)),
+		regionMeta:           make(map[uint64]regionMetaEntry, len(pm.Regions)),
 		LastUpdatedAt:        time.Now(),
 		LiveSourceNote:       sourceNote,
+	}
+	for k, entry := range pm.Regions {
+		if h, err := strconv.ParseUint(k, 10, 64); err == nil {
+			g.regionMeta[h] = entry
+		}
 	}
 	if g.WarID == 0 {
 		g.WarID = wi.WarID
@@ -530,15 +688,24 @@ func buildGalaxyData(warInfoRaw, statusRaw []byte, sourceNote string) (*GalaxyDa
 		if p.ID == 264 || p.ID == 265 || p.SectorZH == "" || strings.EqualFold(p.SectorZH, "TBD") {
 			p.Unlisted = true
 		}
-		g.PlanetsByID[p.ID] = p
-	}
-	for _, reg := range wi.PlanetRegions {
-		if reg.MaxHealth > 1 {
-			if p, ok := g.PlanetsByID[reg.PlanetIndex]; ok {
-				p.HasNativeRegions = true
+		if pMeta, ok := pm.Planets[strconv.Itoa(p.ID)]; ok {
+			p.BiomeKey = pMeta.Biome
+			if bMeta, okB := pm.Biomes[pMeta.Biome]; okB {
+				p.BiomeEN = bMeta.NameEN
+				p.BiomeZH = bMeta.NameZH
+			}
+			for _, hk := range pMeta.Hazards {
+				p.HazardKeys = append(p.HazardKeys, hk)
+				if hMeta, okH := pm.Hazards[hk]; okH && hMeta.NameZH != "" {
+					p.HazardsZH = append(p.HazardsZH, hMeta.NameZH)
+				} else {
+					p.HazardsZH = append(p.HazardsZH, hk)
+				}
 			}
 		}
+		g.PlanetsByID[p.ID] = p
 	}
+	rebuildPlanetRegions(g, wi.PlanetRegions)
 
 	// Merge waypoints.json edges as supplement
 	for kStr, targets := range wp.Waypoints {
@@ -561,7 +728,102 @@ func buildGalaxyData(warInfoRaw, statusRaw []byte, sourceNote string) (*GalaxyDa
 	}
 
 	g.applyStatusStruct(&st, sourceNote)
+	buildMetadataOptions(g, &pm)
 	return g, nil
+}
+
+func rebuildPlanetRegions(g *GalaxyData, rawRegions []warInfoRegion) {
+	for _, p := range g.PlanetsByID {
+		p.HasNativeRegions = false
+		p.Regions = nil
+	}
+	for _, reg := range rawRegions {
+		p, ok := g.PlanetsByID[reg.PlanetIndex]
+		if !ok {
+			continue
+		}
+		if reg.MaxHealth > 1 {
+			p.HasNativeRegions = true
+		}
+		pr := PlanetRegion{
+			PlanetIndex:  reg.PlanetIndex,
+			RegionIndex:  reg.RegionIndex,
+			SettingsHash: reg.SettingsHash,
+			RegionSize:   reg.RegionSize,
+			MaxHealth:    reg.MaxHealth,
+		}
+		if meta, ok := g.regionMeta[reg.SettingsHash]; ok {
+			pr.NameEN = meta.NameEN
+			pr.NameZH = meta.NameZH
+			pr.TypeEN = meta.Type
+			pr.TypeZH = meta.TypeZH
+			pr.FactionEN = meta.Faction
+			pr.FactionZH = meta.FactionZH
+		}
+		p.Regions = append(p.Regions, pr)
+	}
+	for _, p := range g.PlanetsByID {
+		if len(p.Regions) > 1 {
+			slices.SortFunc(p.Regions, func(a, b PlanetRegion) int {
+				return cmp.Compare(a.RegionIndex, b.RegionIndex)
+			})
+		}
+	}
+}
+
+func buildMetadataOptions(g *GalaxyData, pm *planetMetadataFile) {
+	biomeCounts := make(map[string]int)
+	hazardPresent := make(map[string]bool)
+	for _, p := range g.Planets {
+		if p.BiomeZH != "" {
+			biomeCounts[p.BiomeZH]++
+		}
+		for _, hk := range p.HazardKeys {
+			hazardPresent[hk] = true
+		}
+	}
+	type biomeItem struct {
+		name  string
+		count int
+	}
+	biomes := make([]biomeItem, 0, len(biomeCounts))
+	for name, cnt := range biomeCounts {
+		biomes = append(biomes, biomeItem{name: name, count: cnt})
+	}
+	sort.Slice(biomes, func(i, j int) bool {
+		if biomes[i].count != biomes[j].count {
+			return biomes[i].count > biomes[j].count
+		}
+		return biomes[i].name < biomes[j].name
+	})
+	g.BiomeOptions = make([]string, 0, len(biomes))
+	for _, b := range biomes {
+		g.BiomeOptions = append(g.BiomeOptions, b.name)
+	}
+
+	hazardOrder := []string{
+		"extreme_cold",
+		"intense_heat",
+		"thick_fog",
+		"rainstorms",
+		"blizzards",
+		"sandstorms",
+		"acid_storms",
+		"ion_storms",
+		"tremors",
+		"volcanic_activity",
+		"fire_tornadoes",
+		"meteor_storms",
+	}
+	g.HazardOptions = make([]string, 0, len(hazardOrder))
+	for _, hk := range hazardOrder {
+		if !hazardPresent[hk] {
+			continue
+		}
+		if hm, ok := pm.Hazards[hk]; ok && hm.NameZH != "" {
+			g.HazardOptions = append(g.HazardOptions, hm.NameZH)
+		}
+	}
 }
 
 // ApplyWarData updates planet metadata from WarInfo (if provided) and live Status.
@@ -584,16 +846,7 @@ func (g *GalaxyData) ApplyWarData(warInfoRaw, statusRaw []byte, sourceNote strin
 				}
 			}
 			if len(wi.PlanetRegions) > 0 {
-				for _, p := range g.PlanetsByID {
-					p.HasNativeRegions = false
-				}
-				for _, reg := range wi.PlanetRegions {
-					if reg.MaxHealth > 1 {
-						if p, ok := g.PlanetsByID[reg.PlanetIndex]; ok {
-							p.HasNativeRegions = true
-						}
-					}
-				}
+				rebuildPlanetRegions(g, wi.PlanetRegions)
 			}
 		}
 	}
@@ -639,6 +892,14 @@ func (g *GalaxyData) applyStatusStruct(st *statusJSON, sourceNote string) {
 		p.Hidden = false
 		p.InGloom = false
 		p.InTCS = false
+		for i := range p.Regions {
+			p.Regions[i].HasLiveStatus = false
+			p.Regions[i].Owner = 0
+			p.Regions[i].Health = 0
+			p.Regions[i].Players = 0
+			p.Regions[i].IsAvailable = false
+			p.Regions[i].AvailabilityFactor = 0
+		}
 	}
 
 	for _, ps := range st.PlanetStatus {
@@ -744,6 +1005,40 @@ func (g *GalaxyData) applyStatusStruct(st *statusJSON, sourceNote string) {
 					p.CampaignRace = ev.Race
 				}
 			}
+		}
+	}
+	for _, sr := range st.PlanetRegions {
+		p, ok := g.PlanetsByID[sr.PlanetIndex]
+		if !ok {
+			continue
+		}
+		found := false
+		for i := range p.Regions {
+			if p.Regions[i].RegionIndex == sr.RegionIndex {
+				p.Regions[i].HasLiveStatus = true
+				p.Regions[i].Owner = sr.Owner
+				p.Regions[i].Health = sr.Health
+				p.Regions[i].Players = sr.Players
+				p.Regions[i].IsAvailable = sr.IsAvailable
+				p.Regions[i].AvailabilityFactor = sr.AvailabilityFactor
+				found = true
+				break
+			}
+		}
+		if !found {
+			p.Regions = append(p.Regions, PlanetRegion{
+				PlanetIndex:        sr.PlanetIndex,
+				RegionIndex:        sr.RegionIndex,
+				HasLiveStatus:      true,
+				Owner:              sr.Owner,
+				Health:             sr.Health,
+				Players:            sr.Players,
+				IsAvailable:        sr.IsAvailable,
+				AvailabilityFactor: sr.AvailabilityFactor,
+			})
+			slices.SortFunc(p.Regions, func(a, b PlanetRegion) int {
+				return cmp.Compare(a.RegionIndex, b.RegionIndex)
+			})
 		}
 	}
 

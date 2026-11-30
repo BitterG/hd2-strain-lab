@@ -36,8 +36,10 @@ func BuildSectors(planets []*Planet) ([]*SectorInfo, map[string]*SectorInfo) {
 	for name, list := range bySector {
 		var humanHP, totalHP float64
 		var sumX, sumY float64
+		var regCount int
 		enemyTally := make(map[int]int)
 		for _, p := range list {
+			regCount += len(p.Regions)
 			hp := p.MaxHealth
 			if hp <= 0 {
 				hp = 1000000
@@ -72,6 +74,7 @@ func BuildSectors(planets []*Planet) ([]*SectorInfo, map[string]*SectorInfo) {
 		sectorsByName[name] = &SectorInfo{
 			Name:        name,
 			PlanetCount: len(list),
+			RegionCount: regCount,
 			LibPct:      libPct,
 			EnemyRaces:  races,
 			Dominant:    dominant,

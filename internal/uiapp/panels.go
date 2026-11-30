@@ -17,7 +17,7 @@ import (
 )
 
 var (
-	planetFilterLabels = []string{"全部", "超级地球", "终结族", "机器人", "光能者", "已配置", "战役中"}
+	planetFilterLabels = []string{"全部", "超级地球", "终结族", "机器人", "光能者", "已配置", "战役中", "有城市"}
 	ownerOptions       = []string{"保持原样 (0)", "超级地球 (1)", "终结族 (2)", "机器人 (3)", "光能者 (4)"}
 	campTypeOptions    = []string{"常规解放 (0)", "城市/特殊 (3)", "防守战役 (4)"}
 	campRaceOptions    = []string{"自动推断 (0)", "终结族 (2)", "机器人 (3)", "光能者 (4)"}
@@ -155,24 +155,30 @@ func (a *App) buildPlanetNavCard(c *ui.Context, alone bool, winW float32) {
 	} else {
 		var navH float32
 		if len(a.selectedIDs) == 0 {
-			navH = 260
+			navH = 290
 			if winH > 0 {
-				navH = min(float32(340), max(float32(210), winH*0.40))
+				navH = min(float32(360), max(float32(235), winH*0.43))
 			}
 		} else {
-			navH = 210
+			navH = 225
 			if winH > 0 {
-				navH = min(float32(240), max(float32(170), winH*0.28))
+				navH = min(float32(255), max(float32(180), winH*0.30))
 			}
 		}
 		card.Shrink(0).Height(navH)
+	}
+
+	filtered := a.filteredPlanets()
+	countText := fmt.Sprintf("%d 颗", len(a.galaxy.Planets))
+	if a.hasActivePlanetFilter() {
+		countText = fmt.Sprintf("%d / %d 颗", len(filtered), len(a.galaxy.Planets))
 	}
 
 	card.Children(func() {
 		ui.Row(c).Shrink(0).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 			hdr := ui.Row(c.Key("toggle-planet-nav")).Grow(1).Gap(6).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, "⋮⋮ ▼ 星球导航").FontSize(a.fs(12.5)).Bold().TextColor(HD2Gold)
-				ui.Textf(c, "%d 颗", len(a.galaxy.Planets)).FontSize(a.fs(11)).TextColor(TextMute)
+				ui.Text(c, countText).FontSize(a.fs(11)).TextColor(TextMute)
 			})
 			a.attachPanelDrag(hdr, PanelPlanetNav, winW)
 			if hdr.Clicked() {
@@ -183,7 +189,7 @@ func (a *App) buildPlanetNavCard(c *ui.Context, alone bool, winW float32) {
 			}
 		})
 
-		ui.SearchField(c.Key("planet-search"), &a.planetQuery).Placeholder("名称 / 英文 / ID / 星区").FillWidth().Shrink(0)
+		ui.SearchField(c.Key("planet-search"), &a.planetQuery).Placeholder("名称 / 地貌 / 天气 / 城市 / ID").FillWidth().Shrink(0)
 
 		// Filter pills
 		ui.Row(c).Shrink(0).Wrap().Gap(4).Children(func() {
@@ -208,7 +214,28 @@ func (a *App) buildPlanetNavCard(c *ui.Context, alone bool, winW float32) {
 			}
 		})
 
-		filtered := a.filteredPlanets()
+		biomeOpts := make([]string, 0, len(a.galaxy.BiomeOptions)+1)
+		biomeOpts = append(biomeOpts, "全部地貌")
+		biomeOpts = append(biomeOpts, a.galaxy.BiomeOptions...)
+		hazardOpts := make([]string, 0, len(a.galaxy.HazardOptions)+2)
+		hazardOpts = append(hazardOpts, "全部天气", "无特殊天气")
+		hazardOpts = append(hazardOpts, a.galaxy.HazardOptions...)
+		ui.Row(c).Shrink(0).Gap(4).AlignItems(ui.Center).Children(func() {
+			ui.Column(c).Grow(1).Children(func() {
+				ui.Select(c.Key("planet-biome-filter"), &a.planetBiomeFilter, biomeOpts).FillWidth()
+			})
+			ui.Column(c).Grow(1).Children(func() {
+				ui.Select(c.Key("planet-hazard-filter"), &a.planetHazardFilter, hazardOpts).FillWidth()
+			})
+			if (a.planetBiomeFilter != "" && a.planetBiomeFilter != "全部地貌") ||
+				(a.planetHazardFilter != "" && a.planetHazardFilter != "全部天气") {
+				if ui.Button(c.Key("planet-env-reset"), "重置").Clicked() {
+					a.planetBiomeFilter = "全部地貌"
+					a.planetHazardFilter = "全部天气"
+				}
+			}
+		})
+
 		targetMap := a.targetMap()
 		selSet := make(map[int]bool, len(a.selectedIDs))
 		for _, id := range a.selectedIDs {
@@ -244,6 +271,18 @@ func (a *App) buildPlanetNavCard(c *ui.Context, alone bool, winW float32) {
 								sub += " · "
 							}
 							sub += pl.NameEN
+						}
+						if pl.BiomeZH != "" {
+							if sub != "" {
+								sub += " · "
+							}
+							sub += pl.BiomeZH
+						}
+						if len(pl.Regions) > 0 {
+							if sub != "" {
+								sub += " · "
+							}
+							sub += fmt.Sprintf("%d城", len(pl.Regions))
 						}
 						ui.Text(row.Context, sub).FontSize(a.fs(10)).TextColor(TextMute)
 					})
@@ -318,6 +357,7 @@ func (a *App) buildVariantTab(c *ui.Context) {
 		ui.Column(c).FillWidth().Gap(10).Children(func() {
 			a.buildEffectsInspectorCard(c)
 			a.buildCampaignConfigCard(c)
+			a.buildPlanetRegionsCard(c)
 		})
 	})
 	a.buildVariantFooter(c)
@@ -365,6 +405,29 @@ func (a *App) buildSelectedSummaryCard(c *ui.Context) {
 					}
 				})
 			})
+			if pl != nil {
+				ui.Row(c).Wrap().Gap(4).Children(func() {
+					ui.Box(c).Padding(2, 7).Radius(999).Background(BgMid).Border(1, BorderSub).Children(func() {
+						ui.Text(c, "地貌: "+pl.BiomeDisplay()).FontSize(a.fs(10)).TextColor(TextDim)
+					})
+					if len(pl.HazardsZH) == 0 {
+						ui.Box(c).Padding(2, 7).Radius(999).Background(BgMid).Border(1, BorderSub).Children(func() {
+							ui.Text(c, "无特殊天气").FontSize(a.fs(10)).TextColor(TextMute)
+						})
+					} else {
+						for _, hz := range pl.HazardsZH {
+							ui.Box(c).Padding(2, 7).Radius(999).Background(HD2GoldDim).Border(1, HD2Gold.Alpha(0.45)).Children(func() {
+								ui.Text(c, hz).FontSize(a.fs(10)).TextColor(HD2Gold)
+							})
+						}
+					}
+					if len(pl.Regions) > 0 {
+						ui.Box(c).Padding(2, 7).Radius(999).Background(CyanActive.Alpha(0.14)).Border(1, CyanActive.Alpha(0.55)).Children(func() {
+							ui.Textf(c, "城市分区 ×%d", len(pl.Regions)).FontSize(a.fs(10)).TextColor(CyanActive)
+						})
+					}
+				})
+			}
 		} else {
 			ui.Row(c).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 				ui.Row(c).AlignItems(ui.Center).Gap(6).Children(func() {
@@ -773,6 +836,68 @@ func (a *App) buildGlobalValueOverridesCard(c *ui.Context) {
 				}
 			}
 		})
+	})
+}
+
+func (a *App) buildPlanetRegionsCard(c *ui.Context) {
+	if len(a.selectedIDs) != 1 {
+		return
+	}
+	pl := a.galaxy.PlanetsByID[a.selectedIDs[0]]
+	if pl == nil || len(pl.Regions) == 0 {
+		return
+	}
+	availCount := 0
+	for _, reg := range pl.Regions {
+		if reg.IsAvailable {
+			availCount++
+		}
+	}
+	ui.Column(c).Shrink(0).Padding(9).Gap(6).Radius(8).Background(BgCard).Border(1, BorderSub).Children(func() {
+		ui.Row(c).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
+			ui.Textf(c, "城市与分区（%d 处）", len(pl.Regions)).FontSize(a.fs(12)).Bold().TextColor(HD2Gold)
+			if availCount > 0 {
+				ui.Textf(c, "当前开放 %d 处", availCount).FontSize(a.fs(10.5)).TextColor(GreenOK)
+			} else {
+				ui.Text(c, "原生城市定义").FontSize(a.fs(10.5)).TextColor(TextMute)
+			}
+		})
+		for _, reg := range pl.Regions {
+			ui.Row(c).FillWidth().Padding(6, 8).Gap(6).Radius(6).Background(BgMid).Border(1, BorderSub).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
+				ui.Column(c).Grow(1).Gap(2).Children(func() {
+					ui.Row(c).Wrap().Gap(6).AlignItems(ui.Center).Children(func() {
+						ui.Text(c, reg.DisplayName()).FontSize(a.fs(11.5)).Bold().TextColor(TextPrimary)
+						ui.Box(c).Padding(1, 6).Radius(999).Background(CyanActive.Alpha(0.14)).Border(1, CyanActive.Alpha(0.45)).Children(func() {
+							ui.Text(c, reg.SizeLabelZH()).FontSize(a.fs(9.5)).TextColor(CyanActive)
+						})
+					})
+					if reg.HasLiveStatus {
+						availTxt := "未开放"
+						if reg.IsAvailable {
+							availTxt = "已开放"
+						}
+						ui.Textf(c, "#%d · 归属: %s · %s · 解放: %.1f%% · %d 人",
+							reg.RegionIndex, catalog.FactionNameZH(reg.Owner), availTxt, reg.LiberationPct(), reg.Players).
+							FontSize(a.fs(10)).TextColor(TextDim)
+					} else {
+						ui.Textf(c, "#%d · 休眠（初始化分区可启用） · 上限 %.0f万",
+							reg.RegionIndex, reg.MaxHealth/10000.0).
+							FontSize(a.fs(10)).TextColor(TextMute)
+					}
+				})
+				if reg.HasLiveStatus {
+					badgeCol := TextMute
+					badgeTxt := "关闭"
+					if reg.IsAvailable {
+						badgeCol = GreenOK
+						badgeTxt = "开放"
+					}
+					ui.Box(c).Padding(2, 7).Radius(999).Background(badgeCol.Alpha(0.16)).Border(1, badgeCol.Alpha(0.6)).Children(func() {
+						ui.Text(c, badgeTxt).FontSize(a.fs(10)).TextColor(badgeCol)
+					})
+				}
+			})
+		}
 	})
 }
 

@@ -1125,7 +1125,7 @@ func TestUIHotReloadMultiSelectAndMapClearAutoSave(t *testing.T) {
 
 func TestUIStatusPollFrequencySettingAndPersistence(t *testing.T) {
 	prof := t.TempDir()
-	t.Setenv("HD2_MY_CPV_PROFILE", prof)
+	t.Setenv("HD2_STRAIN_LAB_PROFILE", prof)
 
 	app, err := NewApp()
 	if err != nil {
@@ -1137,7 +1137,7 @@ func TestUIStatusPollFrequencySettingAndPersistence(t *testing.T) {
 		t.Fatalf("expected default StatusPollSeconds=%d, got %d", config.DefaultStatusPollSeconds, app.settings.StatusPollSeconds)
 	}
 
-	tt := ui.NewTester(app.View, 1380, 860)
+	tt := ui.NewTester(app.View, 1380, 1080)
 	if err := tt.Click("代理下发与连接"); err != nil {
 		t.Fatalf("switch to proxy tab failed: %v", err)
 	}
@@ -1177,6 +1177,97 @@ func TestUIStatusPollFrequencySettingAndPersistence(t *testing.T) {
 	}
 	if !tt.HasText("战况拉取频率: 官方默认 300秒") {
 		t.Fatalf("expected official 300s label")
+	}
+}
+
+func TestUIBiomeHazardFilterAndRegionDisplay(t *testing.T) {
+	t.Setenv("HD2_STRAIN_LAB_PROFILE", t.TempDir())
+
+	app, err := NewApp()
+	if err != nil {
+		t.Fatalf("NewApp failed: %v", err)
+	}
+	defer app.stopProxy()
+
+	// 1. Search by Chinese city name ("仰齐浜") -> Super Earth (#0)
+	app.planetQuery = "仰齐浜"
+	res := app.filteredPlanets()
+	if len(res) != 1 || res[0].ID != 0 {
+		t.Fatalf("expected searching 仰齐浜 to match only planet #0, got %+v", res)
+	}
+
+	// 2. Search by weather ("暴风雪")
+	app.planetQuery = "暴风雪"
+	res = app.filteredPlanets()
+	if len(res) == 0 {
+		t.Fatalf("expected searching 暴风雪 to return planets")
+	}
+	for _, pl := range res {
+		if !slices.Contains(pl.HazardsZH, "暴风雪") {
+			t.Fatalf("planet #%d (%s) returned for 暴风雪 without matching hazard: %v", pl.ID, pl.DisplayName(), pl.HazardsZH)
+		}
+	}
+
+	// 3. Filter by biome, hazard, "无特殊天气", and "有城市"
+	app.planetQuery = ""
+	app.planetBiomeFilter = "超级地球都市"
+	res = app.filteredPlanets()
+	if len(res) != 1 || res[0].ID != 0 {
+		t.Fatalf("expected biome 超级地球都市 to match only planet #0, got %d planets", len(res))
+	}
+
+	app.planetBiomeFilter = "全部地貌"
+	app.planetHazardFilter = "暴风雪"
+	res = app.filteredPlanets()
+	if len(res) == 0 {
+		t.Fatalf("expected hazard 暴风雪 filter to match planets")
+	}
+	for _, pl := range res {
+		if !slices.Contains(pl.HazardsZH, "暴风雪") {
+			t.Fatalf("unexpected planet #%d under 暴风雪 filter: %v", pl.ID, pl.HazardsZH)
+		}
+	}
+
+	app.planetHazardFilter = "无特殊天气"
+	res = app.filteredPlanets()
+	if len(res) == 0 {
+		t.Fatalf("expected 无特殊天气 filter to match planets")
+	}
+	for _, pl := range res {
+		if len(pl.HazardsZH) != 0 {
+			t.Fatalf("unexpected planet #%d with hazards %v under 无特殊天气 filter", pl.ID, pl.HazardsZH)
+		}
+	}
+
+	app.planetHazardFilter = "全部天气"
+	app.planetFilter = 7 // 有城市
+	res = app.filteredPlanets()
+	if len(res) < 50 {
+		t.Fatalf("expected 有城市 filter to return >= 50 planets, got %d", len(res))
+	}
+	for _, pl := range res {
+		if len(pl.Regions) == 0 {
+			t.Fatalf("planet #%d returned under 有城市 filter without regions", pl.ID)
+		}
+	}
+	app.planetFilter = 0
+
+	// 4. Select Super Earth (#0) and Cyberstan (#260) in UI and verify biome/hazard badges and translated city names render
+	tt := ui.NewTester(app.View, 1380, 860)
+	app.handleMapSelect(0, 0)
+	tt.Frame()
+	for _, want := range []string{"地貌: 超级地球都市", "城市与分区（7 处）", "鹰都 (EAGLEOPOLIS)", "仰齐浜 (EQUALITY-ON-SEA)"} {
+		if !tt.HasText(want) {
+			t.Fatalf("expected Super Earth UI to contain %q, texts=%v", want, tt.Texts())
+		}
+	}
+
+	app.handleMapSelect(260, 0)
+	tt.Frame()
+	for _, want := range []string{"地貌: 赛博斯坦巨型工厂", "城市与分区（8 处）", "超越巨型工厂 (TRANSCENDENCE)"} {
+		if !tt.HasText(want) {
+			t.Fatalf("expected Cyberstan UI to contain %q, texts=%v", want, tt.Texts())
+		}
 	}
 }
 

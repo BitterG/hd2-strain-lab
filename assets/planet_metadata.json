@@ -1,0 +1,4883 @@
+{
+  "source": "helldivers-2/json",
+  "biomes": {
+    "arctic_glacier_base": {
+      "name_en": "Icy Glaciers",
+      "name_zh": "冰封冰川",
+      "desc": "Submerged in eternal winter, this world's frosty peaks glimmer in the light of its too-distant star."
+    },
+    "arctic_glacier_coldrocky": {
+      "name_en": "Boneyard",
+      "name_zh": "冻土荒原",
+      "desc": "Ice and moss-covered rock can be found across most of the surface of this planet."
+    },
+    "arctic_glacier_tien_kwan": {
+      "name_en": "Tien Kwan Special",
+      "name_zh": "天关冰原",
+      "desc": "Ice and moss-covered rock can be found across most of the surface of this planet."
+    },
+    "blackhole": {
+      "name_en": "Black Hole",
+      "name_zh": "黑洞",
+      "desc": "The planet is gone, the ultimate price to pay in the war for humanity's survival."
+    },
+    "bug_hiveworld": {
+      "name_en": "Hive World",
+      "name_zh": "虫窝世界",
+      "desc": "This planet has been completely infested by the Terminids, transformed inside and out into a hive of Tyranny."
+    },
+    "cyberstan": {
+      "name_en": "Cyberstan Megafactory",
+      "name_zh": "赛博斯坦巨型工厂",
+      "desc": "Cyberstan, once again, forms the axis of the Cyborg Legion's insurrection. Massive Megafactories cover its surface, churning out mechanical armies and weapons of mass extinction."
+    },
+    "deciduous_autumn": {
+      "name_en": "Autumn Forest",
+      "name_zh": "秋叶森林",
+      "desc": "Broadleaf woodlands spread across rolling hills, broken by shallow waters that wind through mossy logs, flowers, and stone. (UNOFFICIAL)"
+    },
+    "deciduous_base": {
+      "name_en": "Deciduous Forest",
+      "name_zh": "落叶森林",
+      "desc": "Broadleaf woodlands spread across rolling hills, broken by shallow waters that wind through mossy logs, flowers, and stone. (UNOFFICIAL)"
+    },
+    "deciduous_crimson": {
+      "name_en": "Crimson Forest",
+      "name_zh": "绯红森林",
+      "desc": "Twisted trees bear unearthly white petals which fall like snow upon a sea of cherry-red grass. (Unoffical Description!)"
+    },
+    "deciduous_fall": {
+      "name_en": "Autumn Forest",
+      "name_zh": "秋叶森林",
+      "desc": "Broadleaf woodlands spread across rolling hills, broken by shallow waters that wind through mossy logs, flowers, and stone. (Unoffical Description!)"
+    },
+    "magma_base": {
+      "name_en": "Magma",
+      "name_zh": "岩浆星球",
+      "desc": "Constant eruptions keep this planet covered in lava flows and utterly inhospitable to Democratic life. It also makes it a treasure trove of rare minerals."
+    },
+    "moor_arid": {
+      "name_en": "Scorched Moor",
+      "name_zh": "焦灼荒原",
+      "desc": "Scorching temperatures, high winds, and low precipitation cause a near-constant cycle of fires to sweep this planet, punctuated by short bursts of lush rebirth between infernos."
+    },
+    "moor_baseplanet": {
+      "name_en": "Plains",
+      "name_zh": "高原草地",
+      "desc": "Rocky outcroppings punctuate fields of tall grass in a planet dominated by misty highland terrain."
+    },
+    "moor_red": {
+      "name_en": "Ionic Crimson",
+      "name_zh": "离子赤原",
+      "desc": "A crimson algae has propagated wildly across this entire planet, coating its rocky hills with a constant red that masks the spilt blood of the heroes who defend it from tyranny."
+    },
+    "moor_tundra": {
+      "name_en": "Tundra",
+      "name_zh": "苔原",
+      "desc": "A perennially chilly climate has allowed short, colorful shrubs to flourish across this planet's surface."
+    },
+    "oasis_base": {
+      "name_en": "Desert Oasis",
+      "name_zh": "沙漠绿洲",
+      "desc": "Rolling dunes across a beatiful beach world.  (Unoffical Description!) "
+    },
+    "oasis_bleak": {
+      "name_en": "Bleak Oasis",
+      "name_zh": "荒凉绿洲",
+      "desc": "Dry, windswept dunes trudge on under an eerie halflight, broken only by clusters of struggling palms crouching limply over shallow oases.  (Unoffical Description!)"
+    },
+    "primordial_base": {
+      "name_en": "Volcanic Jungle",
+      "name_zh": "火山丛林",
+      "desc": "Abundant with life, this wet planet is covered in deep oceans, thick forests, and tall grasses."
+    },
+    "primordial_blue": {
+      "name_en": "Ionic Jungle",
+      "name_zh": "离子丛林",
+      "desc": "The strange subversion of photosynthesis that sustains the oddly-hued flora that flourishes on this planet remains an intriguing mystery to Super Earth's greatest exo-biologists."
+    },
+    "primordial_bug": {
+      "name_en": "Supercolony",
+      "name_zh": "超级殖民地",
+      "desc": "Entirely unforeseeable mutations from the Termicide led to hyper-accelerated bug growth on this planet, turning it into a Supercolony. It is corrupted beyond saving. The bugs infest every inch of it, down to the mantle, spawning trillions of spores every day."
+    },
+    "primordial_dead": {
+      "name_en": "Deadlands",
+      "name_zh": "死寂荒地",
+      "desc": "The lifeless grey of this planet is interrupted only by the violet flowers that grow from strange, parasitic outcroppings."
+    },
+    "primordial_purple": {
+      "name_en": "Ethereal Jungle",
+      "name_zh": "异界丛林",
+      "desc": "This world teems with ethereal, boundless, and peculiar plant life that spreads silent and uninterrupted across its entire surface."
+    },
+    "rift_active": {
+      "name_en": "Void Forest",
+      "name_zh": "寂域裂隙",
+      "desc": "Seasse when horrifically twisted by the void."
+    },
+    "sandy_acid": {
+      "name_en": "Acidic Badlands",
+      "name_zh": "酸蚀荒原",
+      "desc": "Dense, toxic fumes from deep within the planet's crust seep out of cracks in the earth and coat the ground in a sickly haze."
+    },
+    "sandy_base": {
+      "name_en": "Desert Dunes",
+      "name_zh": "沙漠沙丘",
+      "desc": "A blazing-hot desert planet, its rocky mesas are the sole interruptions to the endless sea of dunes."
+    },
+    "sandy_mineral": {
+      "name_en": "Rocky Canyons",
+      "name_zh": "岩石峡谷",
+      "desc": "This arid, rocky biome covering this world has driven the evolution of exceptionally efficient water usage in its various organisms."
+    },
+    "sandy_moon": {
+      "name_en": "Moon",
+      "name_zh": "荒芜卫星",
+      "desc": "A rocky, lonely moon with extremely valuable mineral deposits underneath the surface."
+    },
+    "sandy_spiky": {
+      "name_en": "Desert Cliffs",
+      "name_zh": "沙漠峭壁",
+      "desc": "A desert planet prone to unpredictable and dangerous sand twisters."
+    },
+    "super_earth": {
+      "name_en": "Super Earth",
+      "name_zh": "超级地球都市",
+      "desc": "Super Earth is the blinding beacon that shines the light of democracy through the stars. The sprawling heart that beats in time to mankind's quest of liberation. Here live the wealthy, important and proud. Here live those who have pulled themselves up by their bootstraps and achieved their dreams. Here live the citizens of Super Earth."
+    },
+    "swamp_base": {
+      "name_en": "Basic Swamp",
+      "name_zh": "沼泽密林",
+      "desc": "Tall, gnarled trees flourish across the surface of this forested world. Sunlight filters past dangling vines, to the saturated undergrowth below."
+    },
+    "swamp_haunted": {
+      "name_en": "Haunted Swamp",
+      "name_zh": "幽灵沼泽",
+      "desc": "Squelching mud, twisting roots; the odor of rot and anarchy. A teeming, endless morass."
+    },
+    "unknown": {
+      "name_en": "Unknown",
+      "name_zh": "未知地貌",
+      "desc": "This planet's biome is unknown at this time."
+    }
+  },
+  "hazards": {
+    "acid_storms": {
+      "name_en": "Acid Storms",
+      "name_zh": "酸雨风暴",
+      "desc": "Corrosive acid storms temporarily reduce armor effectiveness for both enemy and friendly units."
+    },
+    "blizzards": {
+      "name_en": "Blizzards",
+      "name_zh": "暴风雪",
+      "desc": "Intense blizzard reduce mobility and moderately reduce visibility for both enemy and friendly units."
+    },
+    "extreme_cold": {
+      "name_en": "Extreme Cold",
+      "name_zh": "极寒",
+      "desc": "Icy temperatures reduce rate of fire and delay heat buildup in weapons."
+    },
+    "fire_tornadoes": {
+      "name_en": "Fire Tornadoes",
+      "name_zh": "火焰龙卷风",
+      "desc": "Planet is ravaged by deadly fire tornadoes."
+    },
+    "intense_heat": {
+      "name_en": "Intense Heat",
+      "name_zh": "酷热",
+      "desc": "High temperatures increase stamina drain and speed up heat buildup in weapons."
+    },
+    "ion_storms": {
+      "name_en": "Ion Storms",
+      "name_zh": "离子风暴",
+      "desc": "Ion storms intermittently disable Stratagems."
+    },
+    "meteor_storms": {
+      "name_en": "Meteor Storms",
+      "name_zh": "流星雨",
+      "desc": "Meteors impact the surface causing massive damage."
+    },
+    "none": {
+      "name_en": "None",
+      "name_zh": "无",
+      "desc": "This planet's environment is not yet known, or has no environmental modifiers."
+    },
+    "normal_temp": {
+      "name_en": "Normal Temperature",
+      "name_zh": "常温",
+      "desc": "Average temperatures convey no significant change to weapons or stamina."
+    },
+    "rainstorms": {
+      "name_en": "Rainstorms",
+      "name_zh": "暴雨",
+      "desc": "Torrential rainstorms reduce visibility."
+    },
+    "sandstorms": {
+      "name_en": "Sandstorms",
+      "name_zh": "沙尘暴",
+      "desc": "Dense sandstorms reduce mobility and greatly reduce visibility for both enemy and friendly units."
+    },
+    "thick_fog": {
+      "name_en": "Thick Fog",
+      "name_zh": "浓雾",
+      "desc": "Dense fog lightly reduce visibility for both enemy and friendly units."
+    },
+    "tremors": {
+      "name_en": "Tremors",
+      "name_zh": "地震",
+      "desc": "Frequent earthquakes stun players and enemies alike."
+    },
+    "volcanic_activity": {
+      "name_en": "Volcanic Activity",
+      "name_zh": "火山活动",
+      "desc": "Volcanoes throw burning rocks around this planet."
+    }
+  },
+  "planets": {
+    "0": {
+      "biome": "super_earth",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "1": {
+      "biome": "sandy_base",
+      "hazards": [
+        "extreme_cold",
+        "intense_heat",
+        "sandstorms"
+      ]
+    },
+    "2": {
+      "biome": "moor_baseplanet",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "3": {
+      "biome": "sandy_moon",
+      "hazards": [
+        "extreme_cold",
+        "meteor_storms"
+      ]
+    },
+    "4": {
+      "biome": "primordial_blue",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "5": {
+      "biome": "sandy_spiky",
+      "hazards": [
+        "intense_heat",
+        "tremors"
+      ]
+    },
+    "6": {
+      "biome": "sandy_mineral",
+      "hazards": [
+        "tremors"
+      ]
+    },
+    "7": {
+      "biome": "sandy_spiky",
+      "hazards": [
+        "intense_heat",
+        "tremors"
+      ]
+    },
+    "8": {
+      "biome": "sandy_acid",
+      "hazards": [
+        "acid_storms"
+      ]
+    },
+    "9": {
+      "biome": "swamp_base",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "10": {
+      "biome": "moor_tundra",
+      "hazards": []
+    },
+    "11": {
+      "biome": "sandy_spiky",
+      "hazards": [
+        "intense_heat",
+        "tremors"
+      ]
+    },
+    "12": {
+      "biome": "primordial_blue",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "13": {
+      "biome": "arctic_glacier_base",
+      "hazards": [
+        "extreme_cold",
+        "blizzards"
+      ]
+    },
+    "14": {
+      "biome": "arctic_glacier_coldrocky",
+      "hazards": [
+        "extreme_cold"
+      ]
+    },
+    "15": {
+      "biome": "moor_red",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "16": {
+      "biome": "moor_baseplanet",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "17": {
+      "biome": "arctic_glacier_base",
+      "hazards": [
+        "extreme_cold",
+        "blizzards"
+      ]
+    },
+    "18": {
+      "biome": "sandy_acid",
+      "hazards": [
+        "acid_storms"
+      ]
+    },
+    "19": {
+      "biome": "arctic_glacier_coldrocky",
+      "hazards": [
+        "extreme_cold"
+      ]
+    },
+    "20": {
+      "biome": "arctic_glacier_base",
+      "hazards": [
+        "extreme_cold",
+        "blizzards"
+      ]
+    },
+    "21": {
+      "biome": "primordial_purple",
+      "hazards": []
+    },
+    "22": {
+      "biome": "primordial_base",
+      "hazards": [
+        "rainstorms",
+        "volcanic_activity"
+      ]
+    },
+    "23": {
+      "biome": "moor_red",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "24": {
+      "biome": "primordial_base",
+      "hazards": [
+        "rainstorms",
+        "volcanic_activity"
+      ]
+    },
+    "25": {
+      "biome": "primordial_purple",
+      "hazards": []
+    },
+    "26": {
+      "biome": "swamp_haunted",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "27": {
+      "biome": "arctic_glacier_coldrocky",
+      "hazards": [
+        "extreme_cold"
+      ]
+    },
+    "28": {
+      "biome": "moor_baseplanet",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "29": {
+      "biome": "moor_tundra",
+      "hazards": []
+    },
+    "30": {
+      "biome": "primordial_dead",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "31": {
+      "biome": "moor_arid",
+      "hazards": [
+        "intense_heat",
+        "fire_tornadoes"
+      ]
+    },
+    "32": {
+      "biome": "moor_red",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "33": {
+      "biome": "primordial_purple",
+      "hazards": []
+    },
+    "34": {
+      "biome": "moor_arid",
+      "hazards": [
+        "intense_heat",
+        "fire_tornadoes"
+      ]
+    },
+    "35": {
+      "biome": "sandy_mineral",
+      "hazards": [
+        "tremors"
+      ]
+    },
+    "36": {
+      "biome": "swamp_haunted",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "37": {
+      "biome": "moor_tundra",
+      "hazards": []
+    },
+    "38": {
+      "biome": "sandy_base",
+      "hazards": [
+        "extreme_cold",
+        "intense_heat",
+        "sandstorms"
+      ]
+    },
+    "39": {
+      "biome": "moor_baseplanet",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "40": {
+      "biome": "sandy_spiky",
+      "hazards": [
+        "intense_heat",
+        "tremors"
+      ]
+    },
+    "41": {
+      "biome": "swamp_haunted",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "42": {
+      "biome": "sandy_mineral",
+      "hazards": [
+        "tremors"
+      ]
+    },
+    "43": {
+      "biome": "swamp_base",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "44": {
+      "biome": "moor_baseplanet",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "45": {
+      "biome": "sandy_base",
+      "hazards": [
+        "extreme_cold",
+        "intense_heat",
+        "sandstorms"
+      ]
+    },
+    "46": {
+      "biome": "primordial_purple",
+      "hazards": []
+    },
+    "47": {
+      "biome": "swamp_base",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "48": {
+      "biome": "primordial_purple",
+      "hazards": []
+    },
+    "49": {
+      "biome": "sandy_mineral",
+      "hazards": [
+        "tremors"
+      ]
+    },
+    "50": {
+      "biome": "sandy_spiky",
+      "hazards": [
+        "intense_heat",
+        "tremors"
+      ]
+    },
+    "51": {
+      "biome": "swamp_base",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "52": {
+      "biome": "sandy_acid",
+      "hazards": [
+        "acid_storms"
+      ]
+    },
+    "53": {
+      "biome": "sandy_base",
+      "hazards": [
+        "extreme_cold",
+        "intense_heat",
+        "sandstorms"
+      ]
+    },
+    "54": {
+      "biome": "moor_red",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "55": {
+      "biome": "arctic_glacier_coldrocky",
+      "hazards": [
+        "extreme_cold"
+      ]
+    },
+    "56": {
+      "biome": "sandy_mineral",
+      "hazards": [
+        "tremors"
+      ]
+    },
+    "57": {
+      "biome": "moor_tundra",
+      "hazards": []
+    },
+    "58": {
+      "biome": "swamp_base",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "59": {
+      "biome": "moor_baseplanet",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "60": {
+      "biome": "primordial_base",
+      "hazards": [
+        "rainstorms",
+        "volcanic_activity"
+      ]
+    },
+    "61": {
+      "biome": "primordial_purple",
+      "hazards": []
+    },
+    "62": {
+      "biome": "moor_tundra",
+      "hazards": []
+    },
+    "63": {
+      "biome": "moor_arid",
+      "hazards": [
+        "intense_heat",
+        "fire_tornadoes"
+      ]
+    },
+    "64": {
+      "biome": "primordial_bug",
+      "hazards": []
+    },
+    "65": {
+      "biome": "arctic_glacier_base",
+      "hazards": [
+        "extreme_cold",
+        "blizzards"
+      ]
+    },
+    "66": {
+      "biome": "sandy_moon",
+      "hazards": [
+        "extreme_cold",
+        "meteor_storms"
+      ]
+    },
+    "67": {
+      "biome": "swamp_haunted",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "68": {
+      "biome": "moor_tundra",
+      "hazards": []
+    },
+    "69": {
+      "biome": "moor_arid",
+      "hazards": [
+        "intense_heat",
+        "fire_tornadoes"
+      ]
+    },
+    "70": {
+      "biome": "moor_arid",
+      "hazards": [
+        "intense_heat",
+        "fire_tornadoes"
+      ]
+    },
+    "71": {
+      "biome": "swamp_haunted",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "72": {
+      "biome": "arctic_glacier_base",
+      "hazards": [
+        "extreme_cold",
+        "blizzards"
+      ]
+    },
+    "73": {
+      "biome": "moor_red",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "74": {
+      "biome": "arctic_glacier_base",
+      "hazards": [
+        "extreme_cold",
+        "blizzards"
+      ]
+    },
+    "75": {
+      "biome": "sandy_acid",
+      "hazards": [
+        "acid_storms"
+      ]
+    },
+    "76": {
+      "biome": "sandy_moon",
+      "hazards": [
+        "extreme_cold",
+        "meteor_storms"
+      ]
+    },
+    "77": {
+      "biome": "primordial_dead",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "78": {
+      "biome": "moor_red",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "79": {
+      "biome": "arctic_glacier_base",
+      "hazards": [
+        "extreme_cold",
+        "blizzards"
+      ]
+    },
+    "80": {
+      "biome": "primordial_blue",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "81": {
+      "biome": "primordial_base",
+      "hazards": [
+        "rainstorms",
+        "volcanic_activity"
+      ]
+    },
+    "82": {
+      "biome": "primordial_purple",
+      "hazards": []
+    },
+    "83": {
+      "biome": "arctic_glacier_coldrocky",
+      "hazards": [
+        "extreme_cold"
+      ]
+    },
+    "84": {
+      "biome": "sandy_acid",
+      "hazards": [
+        "acid_storms"
+      ]
+    },
+    "85": {
+      "biome": "sandy_base",
+      "hazards": [
+        "extreme_cold",
+        "intense_heat",
+        "sandstorms"
+      ]
+    },
+    "86": {
+      "biome": "sandy_moon",
+      "hazards": [
+        "extreme_cold",
+        "meteor_storms"
+      ]
+    },
+    "87": {
+      "biome": "swamp_haunted",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "88": {
+      "biome": "primordial_base",
+      "hazards": [
+        "rainstorms",
+        "volcanic_activity"
+      ]
+    },
+    "89": {
+      "biome": "arctic_glacier_base",
+      "hazards": [
+        "extreme_cold",
+        "blizzards"
+      ]
+    },
+    "90": {
+      "biome": "moor_red",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "91": {
+      "biome": "swamp_haunted",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "92": {
+      "biome": "arctic_glacier_coldrocky",
+      "hazards": [
+        "extreme_cold"
+      ]
+    },
+    "93": {
+      "biome": "arctic_glacier_base",
+      "hazards": [
+        "extreme_cold",
+        "blizzards"
+      ]
+    },
+    "94": {
+      "biome": "primordial_base",
+      "hazards": [
+        "rainstorms",
+        "volcanic_activity"
+      ]
+    },
+    "95": {
+      "biome": "primordial_blue",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "96": {
+      "biome": "sandy_base",
+      "hazards": [
+        "extreme_cold",
+        "intense_heat",
+        "sandstorms"
+      ]
+    },
+    "97": {
+      "biome": "sandy_mineral",
+      "hazards": [
+        "tremors"
+      ]
+    },
+    "98": {
+      "biome": "moor_red",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "99": {
+      "biome": "deciduous_autumn",
+      "hazards": []
+    },
+    "100": {
+      "biome": "moor_tundra",
+      "hazards": []
+    },
+    "101": {
+      "biome": "swamp_base",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "102": {
+      "biome": "moor_red",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "103": {
+      "biome": "primordial_base",
+      "hazards": [
+        "rainstorms",
+        "volcanic_activity"
+      ]
+    },
+    "104": {
+      "biome": "moor_baseplanet",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "105": {
+      "biome": "primordial_blue",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "106": {
+      "biome": "arctic_glacier_coldrocky",
+      "hazards": [
+        "extreme_cold"
+      ]
+    },
+    "107": {
+      "biome": "moor_arid",
+      "hazards": [
+        "intense_heat",
+        "fire_tornadoes"
+      ]
+    },
+    "108": {
+      "biome": "moor_red",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "109": {
+      "biome": "sandy_moon",
+      "hazards": [
+        "extreme_cold",
+        "meteor_storms"
+      ]
+    },
+    "110": {
+      "biome": "primordial_purple",
+      "hazards": []
+    },
+    "111": {
+      "biome": "moor_tundra",
+      "hazards": []
+    },
+    "112": {
+      "biome": "sandy_mineral",
+      "hazards": [
+        "tremors"
+      ]
+    },
+    "113": {
+      "biome": "primordial_dead",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "114": {
+      "biome": "moor_tundra",
+      "hazards": []
+    },
+    "115": {
+      "biome": "primordial_dead",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "116": {
+      "biome": "primordial_base",
+      "hazards": [
+        "rainstorms",
+        "volcanic_activity"
+      ]
+    },
+    "117": {
+      "biome": "arctic_glacier_base",
+      "hazards": [
+        "extreme_cold",
+        "blizzards"
+      ]
+    },
+    "118": {
+      "biome": "primordial_base",
+      "hazards": [
+        "rainstorms",
+        "volcanic_activity"
+      ]
+    },
+    "119": {
+      "biome": "sandy_spiky",
+      "hazards": [
+        "intense_heat",
+        "tremors"
+      ]
+    },
+    "120": {
+      "biome": "sandy_acid",
+      "hazards": [
+        "acid_storms"
+      ]
+    },
+    "121": {
+      "biome": "sandy_mineral",
+      "hazards": [
+        "tremors"
+      ]
+    },
+    "122": {
+      "biome": "sandy_spiky",
+      "hazards": [
+        "intense_heat",
+        "tremors"
+      ]
+    },
+    "123": {
+      "biome": "swamp_haunted",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "124": {
+      "biome": "swamp_base",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "125": {
+      "biome": "sandy_moon",
+      "hazards": [
+        "extreme_cold",
+        "meteor_storms"
+      ]
+    },
+    "126": {
+      "biome": "primordial_purple",
+      "hazards": []
+    },
+    "127": {
+      "biome": "moor_tundra",
+      "hazards": []
+    },
+    "128": {
+      "biome": "sandy_acid",
+      "hazards": [
+        "acid_storms"
+      ]
+    },
+    "129": {
+      "biome": "moor_baseplanet",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "130": {
+      "biome": "moor_baseplanet",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "131": {
+      "biome": "sandy_mineral",
+      "hazards": [
+        "tremors"
+      ]
+    },
+    "132": {
+      "biome": "moor_red",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "133": {
+      "biome": "arctic_glacier_coldrocky",
+      "hazards": [
+        "extreme_cold"
+      ]
+    },
+    "134": {
+      "biome": "primordial_purple",
+      "hazards": []
+    },
+    "135": {
+      "biome": "moor_arid",
+      "hazards": [
+        "intense_heat",
+        "fire_tornadoes"
+      ]
+    },
+    "136": {
+      "biome": "moor_baseplanet",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "137": {
+      "biome": "primordial_dead",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "138": {
+      "biome": "primordial_blue",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "139": {
+      "biome": "primordial_purple",
+      "hazards": []
+    },
+    "140": {
+      "biome": "primordial_dead",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "141": {
+      "biome": "arctic_glacier_base",
+      "hazards": [
+        "extreme_cold",
+        "blizzards"
+      ]
+    },
+    "142": {
+      "biome": "moor_tundra",
+      "hazards": []
+    },
+    "143": {
+      "biome": "swamp_base",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "144": {
+      "biome": "moor_baseplanet",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "145": {
+      "biome": "sandy_acid",
+      "hazards": [
+        "acid_storms"
+      ]
+    },
+    "146": {
+      "biome": "sandy_base",
+      "hazards": [
+        "extreme_cold",
+        "intense_heat",
+        "sandstorms"
+      ]
+    },
+    "147": {
+      "biome": "primordial_blue",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "148": {
+      "biome": "moor_tundra",
+      "hazards": []
+    },
+    "149": {
+      "biome": "sandy_spiky",
+      "hazards": [
+        "intense_heat",
+        "tremors"
+      ]
+    },
+    "150": {
+      "biome": "swamp_base",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "151": {
+      "biome": "sandy_mineral",
+      "hazards": [
+        "tremors"
+      ]
+    },
+    "152": {
+      "biome": "sandy_base",
+      "hazards": [
+        "extreme_cold",
+        "intense_heat",
+        "sandstorms"
+      ]
+    },
+    "153": {
+      "biome": "moor_baseplanet",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "154": {
+      "biome": "primordial_dead",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "155": {
+      "biome": "moor_red",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "156": {
+      "biome": "sandy_acid",
+      "hazards": [
+        "acid_storms"
+      ]
+    },
+    "157": {
+      "biome": "moor_red",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "158": {
+      "biome": "arctic_glacier_coldrocky",
+      "hazards": [
+        "extreme_cold"
+      ]
+    },
+    "159": {
+      "biome": "sandy_base",
+      "hazards": [
+        "extreme_cold",
+        "intense_heat",
+        "sandstorms"
+      ]
+    },
+    "160": {
+      "biome": "sandy_acid",
+      "hazards": [
+        "acid_storms"
+      ]
+    },
+    "161": {
+      "biome": "sandy_moon",
+      "hazards": [
+        "extreme_cold",
+        "meteor_storms"
+      ]
+    },
+    "162": {
+      "biome": "swamp_base",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "163": {
+      "biome": "moor_tundra",
+      "hazards": []
+    },
+    "164": {
+      "biome": "arctic_glacier_coldrocky",
+      "hazards": [
+        "extreme_cold"
+      ]
+    },
+    "165": {
+      "biome": "moor_baseplanet",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "166": {
+      "biome": "moor_red",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "167": {
+      "biome": "arctic_glacier_base",
+      "hazards": [
+        "extreme_cold",
+        "blizzards"
+      ]
+    },
+    "168": {
+      "biome": "sandy_spiky",
+      "hazards": [
+        "intense_heat",
+        "tremors"
+      ]
+    },
+    "169": {
+      "biome": "arctic_glacier_coldrocky",
+      "hazards": [
+        "extreme_cold"
+      ]
+    },
+    "170": {
+      "biome": "sandy_mineral",
+      "hazards": [
+        "tremors"
+      ]
+    },
+    "171": {
+      "biome": "swamp_base",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "172": {
+      "biome": "swamp_haunted",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "173": {
+      "biome": "moor_red",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "174": {
+      "biome": "primordial_blue",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "175": {
+      "biome": "moor_arid",
+      "hazards": [
+        "intense_heat",
+        "fire_tornadoes"
+      ]
+    },
+    "176": {
+      "biome": "arctic_glacier_base",
+      "hazards": [
+        "extreme_cold",
+        "blizzards"
+      ]
+    },
+    "177": {
+      "biome": "primordial_dead",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "178": {
+      "biome": "swamp_base",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "179": {
+      "biome": "arctic_glacier_coldrocky",
+      "hazards": [
+        "extreme_cold"
+      ]
+    },
+    "180": {
+      "biome": "moor_arid",
+      "hazards": [
+        "intense_heat",
+        "fire_tornadoes"
+      ]
+    },
+    "181": {
+      "biome": "arctic_glacier_base",
+      "hazards": [
+        "extreme_cold",
+        "blizzards"
+      ]
+    },
+    "182": {
+      "biome": "sandy_base",
+      "hazards": [
+        "extreme_cold",
+        "intense_heat",
+        "sandstorms"
+      ]
+    },
+    "183": {
+      "biome": "moor_baseplanet",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "184": {
+      "biome": "sandy_spiky",
+      "hazards": [
+        "intense_heat",
+        "tremors"
+      ]
+    },
+    "185": {
+      "biome": "moor_arid",
+      "hazards": [
+        "intense_heat",
+        "fire_tornadoes"
+      ]
+    },
+    "186": {
+      "biome": "sandy_base",
+      "hazards": [
+        "extreme_cold",
+        "intense_heat",
+        "sandstorms"
+      ]
+    },
+    "187": {
+      "biome": "swamp_haunted",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "188": {
+      "biome": "swamp_haunted",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "189": {
+      "biome": "moor_arid",
+      "hazards": [
+        "intense_heat",
+        "fire_tornadoes"
+      ]
+    },
+    "190": {
+      "biome": "sandy_mineral",
+      "hazards": [
+        "tremors"
+      ]
+    },
+    "191": {
+      "biome": "sandy_mineral",
+      "hazards": [
+        "tremors"
+      ]
+    },
+    "192": {
+      "biome": "sandy_base",
+      "hazards": [
+        "extreme_cold",
+        "intense_heat",
+        "sandstorms"
+      ]
+    },
+    "193": {
+      "biome": "sandy_acid",
+      "hazards": [
+        "acid_storms"
+      ]
+    },
+    "194": {
+      "biome": "arctic_glacier_coldrocky",
+      "hazards": [
+        "extreme_cold"
+      ]
+    },
+    "195": {
+      "biome": "sandy_moon",
+      "hazards": [
+        "extreme_cold",
+        "meteor_storms"
+      ]
+    },
+    "196": {
+      "biome": "primordial_blue",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "197": {
+      "biome": "primordial_base",
+      "hazards": [
+        "rainstorms",
+        "volcanic_activity"
+      ]
+    },
+    "198": {
+      "biome": "arctic_glacier_base",
+      "hazards": [
+        "extreme_cold",
+        "blizzards"
+      ]
+    },
+    "199": {
+      "biome": "moor_tundra",
+      "hazards": []
+    },
+    "200": {
+      "biome": "moor_baseplanet",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "201": {
+      "biome": "primordial_base",
+      "hazards": [
+        "rainstorms",
+        "volcanic_activity"
+      ]
+    },
+    "202": {
+      "biome": "sandy_mineral",
+      "hazards": [
+        "tremors"
+      ]
+    },
+    "203": {
+      "biome": "moor_arid",
+      "hazards": [
+        "intense_heat",
+        "fire_tornadoes"
+      ]
+    },
+    "204": {
+      "biome": "primordial_blue",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "205": {
+      "biome": "swamp_haunted",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "206": {
+      "biome": "primordial_blue",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "207": {
+      "biome": "moor_baseplanet",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "208": {
+      "biome": "primordial_purple",
+      "hazards": []
+    },
+    "209": {
+      "biome": "swamp_base",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "210": {
+      "biome": "primordial_base",
+      "hazards": [
+        "rainstorms",
+        "volcanic_activity"
+      ]
+    },
+    "211": {
+      "biome": "primordial_dead",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "212": {
+      "biome": "bug_hiveworld",
+      "hazards": []
+    },
+    "213": {
+      "biome": "moor_red",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "214": {
+      "biome": "primordial_dead",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "215": {
+      "biome": "moor_arid",
+      "hazards": [
+        "intense_heat",
+        "fire_tornadoes"
+      ]
+    },
+    "216": {
+      "biome": "primordial_blue",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "217": {
+      "biome": "sandy_base",
+      "hazards": [
+        "extreme_cold",
+        "intense_heat",
+        "sandstorms"
+      ]
+    },
+    "218": {
+      "biome": "swamp_base",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "219": {
+      "biome": "sandy_spiky",
+      "hazards": [
+        "intense_heat",
+        "tremors"
+      ]
+    },
+    "220": {
+      "biome": "primordial_base",
+      "hazards": [
+        "rainstorms",
+        "volcanic_activity"
+      ]
+    },
+    "221": {
+      "biome": "sandy_mineral",
+      "hazards": [
+        "tremors"
+      ]
+    },
+    "222": {
+      "biome": "sandy_base",
+      "hazards": [
+        "extreme_cold",
+        "intense_heat",
+        "sandstorms"
+      ]
+    },
+    "223": {
+      "biome": "moor_tundra",
+      "hazards": []
+    },
+    "224": {
+      "biome": "sandy_moon",
+      "hazards": [
+        "extreme_cold",
+        "meteor_storms"
+      ]
+    },
+    "225": {
+      "biome": "primordial_base",
+      "hazards": [
+        "rainstorms",
+        "volcanic_activity"
+      ]
+    },
+    "226": {
+      "biome": "sandy_acid",
+      "hazards": [
+        "acid_storms"
+      ]
+    },
+    "227": {
+      "biome": "rift_active",
+      "hazards": []
+    },
+    "228": {
+      "biome": "sandy_mineral",
+      "hazards": [
+        "tremors"
+      ]
+    },
+    "229": {
+      "biome": "swamp_haunted",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "230": {
+      "biome": "sandy_acid",
+      "hazards": [
+        "acid_storms"
+      ]
+    },
+    "231": {
+      "biome": "primordial_blue",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "232": {
+      "biome": "sandy_moon",
+      "hazards": [
+        "extreme_cold",
+        "meteor_storms"
+      ]
+    },
+    "233": {
+      "biome": "primordial_dead",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "234": {
+      "biome": "primordial_base",
+      "hazards": [
+        "rainstorms",
+        "volcanic_activity"
+      ]
+    },
+    "235": {
+      "biome": "arctic_glacier_coldrocky",
+      "hazards": [
+        "extreme_cold"
+      ]
+    },
+    "236": {
+      "biome": "moor_red",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "237": {
+      "biome": "moor_baseplanet",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "238": {
+      "biome": "primordial_purple",
+      "hazards": []
+    },
+    "239": {
+      "biome": "arctic_glacier_coldrocky",
+      "hazards": [
+        "extreme_cold",
+        "meteor_storms"
+      ]
+    },
+    "240": {
+      "biome": "primordial_dead",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "241": {
+      "biome": "moor_red",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "242": {
+      "biome": "sandy_spiky",
+      "hazards": [
+        "intense_heat",
+        "tremors"
+      ]
+    },
+    "243": {
+      "biome": "arctic_glacier_base",
+      "hazards": [
+        "extreme_cold",
+        "blizzards"
+      ]
+    },
+    "244": {
+      "biome": "moor_baseplanet",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "245": {
+      "biome": "sandy_acid",
+      "hazards": [
+        "acid_storms"
+      ]
+    },
+    "246": {
+      "biome": "arctic_glacier_base",
+      "hazards": [
+        "extreme_cold",
+        "blizzards"
+      ]
+    },
+    "247": {
+      "biome": "moor_arid",
+      "hazards": [
+        "intense_heat",
+        "fire_tornadoes"
+      ]
+    },
+    "248": {
+      "biome": "primordial_purple",
+      "hazards": []
+    },
+    "249": {
+      "biome": "swamp_base",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "250": {
+      "biome": "moor_red",
+      "hazards": [
+        "ion_storms"
+      ]
+    },
+    "251": {
+      "biome": "primordial_purple",
+      "hazards": []
+    },
+    "252": {
+      "biome": "sandy_moon",
+      "hazards": [
+        "extreme_cold",
+        "meteor_storms"
+      ]
+    },
+    "253": {
+      "biome": "sandy_base",
+      "hazards": [
+        "extreme_cold",
+        "intense_heat",
+        "sandstorms"
+      ]
+    },
+    "254": {
+      "biome": "swamp_haunted",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "255": {
+      "biome": "sandy_moon",
+      "hazards": [
+        "extreme_cold",
+        "meteor_storms"
+      ]
+    },
+    "256": {
+      "biome": "sandy_base",
+      "hazards": [
+        "extreme_cold",
+        "intense_heat",
+        "sandstorms"
+      ]
+    },
+    "257": {
+      "biome": "moor_baseplanet",
+      "hazards": [
+        "rainstorms"
+      ]
+    },
+    "258": {
+      "biome": "bug_hiveworld",
+      "hazards": []
+    },
+    "259": {
+      "biome": "bug_hiveworld",
+      "hazards": []
+    },
+    "260": {
+      "biome": "cyberstan",
+      "hazards": [
+        "extreme_cold"
+      ]
+    },
+    "261": {
+      "biome": "magma_base",
+      "hazards": [
+        "intense_heat"
+      ]
+    },
+    "262": {
+      "biome": "magma_base",
+      "hazards": [
+        "intense_heat"
+      ]
+    },
+    "264": {
+      "biome": "magma_base",
+      "hazards": [
+        "intense_heat"
+      ]
+    },
+    "265": {
+      "biome": "magma_base",
+      "hazards": [
+        "intense_heat"
+      ]
+    },
+    "266": {
+      "biome": "magma_base",
+      "hazards": [
+        "intense_heat"
+      ]
+    },
+    "267": {
+      "biome": "oasis_base",
+      "hazards": [
+        "intense_heat"
+      ]
+    },
+    "268": {
+      "biome": "deciduous_base",
+      "hazards": []
+    },
+    "269": {
+      "biome": "deciduous_base",
+      "hazards": []
+    },
+    "270": {
+      "biome": "oasis_base",
+      "hazards": [
+        "intense_heat"
+      ]
+    },
+    "271": {
+      "biome": "oasis_base",
+      "hazards": [
+        "intense_heat"
+      ]
+    },
+    "272": {
+      "biome": "deciduous_autumn",
+      "hazards": []
+    },
+    "273": {
+      "biome": "primordial_dead",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "274": {
+      "biome": "deciduous_crimson",
+      "hazards": []
+    },
+    "275": {
+      "biome": "oasis_bleak",
+      "hazards": [
+        "sandstorms"
+      ]
+    },
+    "276": {
+      "biome": "rift_active",
+      "hazards": []
+    },
+    "277": {
+      "biome": "swamp_haunted",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "278": {
+      "biome": "deciduous_crimson",
+      "hazards": []
+    },
+    "279": {
+      "biome": "primordial_dead",
+      "hazards": [
+        "thick_fog"
+      ]
+    },
+    "280": {
+      "biome": "sandy_mineral",
+      "hazards": [
+        "tremors"
+      ]
+    },
+    "281": {
+      "biome": "sandy_spiky",
+      "hazards": [
+        "intense_heat",
+        "tremors"
+      ]
+    }
+  },
+  "regions": {
+    "12564835": {
+      "name_en": "GARAGE DUNE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "16522331": {
+      "name_en": "FARMHANDSTOWN",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "27836851": {
+      "name_en": "NEW YEARNING CITY",
+      "name_zh": "新渴望城",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "119875523": {
+      "name_en": "RECON HEIGHTS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "130236915": {
+      "name_en": "EPH",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "137264955": {
+      "name_en": "ANDROS GAMMA",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "167295516": {
+      "name_en": "FORT BOUNTY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "176090569": {
+      "name_en": "ABUNDANCE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "189783404": {
+      "name_en": "PSEUDOTOPIA",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "248027603": {
+      "name_en": "PROSPERITY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "281317935": {
+      "name_en": "FEARLESS HOLLOW",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "297388908": {
+      "name_en": "SHOTGUN SUMMIT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "311758306": {
+      "name_en": "LIGHT-OF-LIBERTY",
+      "name_zh": "自由之光",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "314025568": {
+      "name_en": "PENSCEWT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "316170794": {
+      "name_en": "FORTITUDE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "321980142": {
+      "name_en": "SETTLER'S HONOR",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "324613052": {
+      "name_en": "DEMOCRACY ALWAYS",
+      "name_zh": "永恒民主",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "334066640": {
+      "name_en": "THE VILLAS",
+      "name_zh": "庄园城",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "391918492": {
+      "name_en": "YORK SUPREME",
+      "name_zh": "超级约克",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "400630653": {
+      "name_en": "KALASATAMA",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "438247765": {
+      "name_en": "REFORMED-BY-TRUTH",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "451637988": {
+      "name_en": "SERVITUDE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "452138560": {
+      "name_en": "BLIGHTSMURK",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "457233553": {
+      "name_en": "AIDESVILLE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "468034602": {
+      "name_en": "BIRCHVILLE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "472831334": {
+      "name_en": "UNANIMITY",
+      "name_zh": "共识城",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "476417027": {
+      "name_en": "FREE TRADE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "480136851": {
+      "name_en": "WORKHOUSE 239-C",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "481340922": {
+      "name_en": "BRNO",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "484247622": {
+      "name_en": "BLESTRAIL",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "491224618": {
+      "name_en": "NEW ALEXANDRIA",
+      "name_zh": "新亚历山大",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "502504685": {
+      "name_en": "PORT MERCY",
+      "name_zh": "仁慈港",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "511490869": {
+      "name_en": "PORUGU",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "518148662": {
+      "name_en": "GENE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "521454425": {
+      "name_en": "BROKER'S WEALTH",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "521646997": {
+      "name_en": "BEEFBURG",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "523284406": {
+      "name_en": "OLD CHEMLAND",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "539875676": {
+      "name_en": "HOT GATES",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "540250241": {
+      "name_en": "ORESINK",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "550918906": {
+      "name_en": "EQUALITY-ON-SEA",
+      "name_zh": "仰齐浜",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "559843220": {
+      "name_en": "CURRENCY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "579852265": {
+      "name_en": "FOUNDRY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "581000702": {
+      "name_en": "OLD INTERNMENTS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "586167831": {
+      "name_en": "SILO A",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "622301006": {
+      "name_en": "ABUNDANCE BLUFF",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "647996051": {
+      "name_en": "GIRD",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "649934138": {
+      "name_en": "LAELIA",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "660742724": {
+      "name_en": "SERENITY SUMMIT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "687069999": {
+      "name_en": "ÖDESHÖGRE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "697345425": {
+      "name_en": "SKAR'S GARDENS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "706797536": {
+      "name_en": "PEOPLE'S HAND",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "718092071": {
+      "name_en": "PROMINENCE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "741084747": {
+      "name_en": "EIGHTRINGS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "755864726": {
+      "name_en": "GREATER STOROUSE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "763067932": {
+      "name_en": "ANNE'S VIGIL",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "770916674": {
+      "name_en": "NEW KATHMANDU",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "786534585": {
+      "name_en": "REDFIELD",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "786867005": {
+      "name_en": "ADNAN",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "799267053": {
+      "name_en": "TVENNE BOTTOMS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "807761309": {
+      "name_en": "PROGRESS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "829716394": {
+      "name_en": "REQUIEM",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "832046850": {
+      "name_en": "NEW ABERDEEN",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "855833074": {
+      "name_en": "ERIDANI",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "860486103": {
+      "name_en": "ALIGNMENT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "867139136": {
+      "name_en": "CHAIRMAN OYESLLO",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "873089075": {
+      "name_en": "GROWL",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "873382628": {
+      "name_en": "BLACKVEIN MINES",
+      "name_zh": "黑脉矿区",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "874781515": {
+      "name_en": "UNISON",
+      "name_zh": "同心城",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "905823730": {
+      "name_en": "NEW DA NANG",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "945140203": {
+      "name_en": "STACY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "967684667": {
+      "name_en": "LIBER-TEA TOWNSHIP",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "974467043": {
+      "name_en": "MOGO PLAINS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "983151377": {
+      "name_en": "WALKAWAY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "991650372": {
+      "name_en": "MUNITION CITY",
+      "name_zh": "弹药城",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "997505218": {
+      "name_en": "GREATER INVESTMENT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1000010048": {
+      "name_en": "BUCU'S REST",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1002278606": {
+      "name_en": "WEST MANAGEMENT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1013683905": {
+      "name_en": "INTEREST",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1017291850": {
+      "name_en": "YDINKESKUSTA",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1023474728": {
+      "name_en": "KESUMA",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1028801816": {
+      "name_en": "LEMURIA RISING",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1032709433": {
+      "name_en": "LIL'OME",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1039071856": {
+      "name_en": "SEVENSEAL",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1050611219": {
+      "name_en": "BUJU",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1058460461": {
+      "name_en": "NEW HEARTH CITY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1061744043": {
+      "name_en": "GIRI",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1062239247": {
+      "name_en": "HOMESTEAD HILL",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1063822606": {
+      "name_en": "LUSCIOUS LIBERTY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1068743995": {
+      "name_en": "SENATOR PEAKS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1068853940": {
+      "name_en": "MINERAL'S END",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1097134956": {
+      "name_en": "PORTE LIBERTÉ",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1101206164": {
+      "name_en": "PERSISTENCE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1108939907": {
+      "name_en": "BRAVERY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1119186435": {
+      "name_en": "STRONGFORT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1121037205": {
+      "name_en": "NEW EAGLE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1122447002": {
+      "name_en": "SAMEN-STARK",
+      "name_zh": "",
+      "type": "Megafactory",
+      "type_zh": "巨型工厂",
+      "faction": "Automaton",
+      "faction_zh": "机器人"
+    },
+    "1123715107": {
+      "name_en": "GOTHENBURG III",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1136017261": {
+      "name_en": "OLD HEARTH CITY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1143862620": {
+      "name_en": "HANGAR 6",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1161134727": {
+      "name_en": "LLANFAIRPWLLGWYNGYLLGOGERYCHWYRNDROBWLLLLANTYSILIOGOGOGOCH II",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1161514581": {
+      "name_en": "DYER STREETS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1168572634": {
+      "name_en": "EAST EMBANKMENT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1178227778": {
+      "name_en": "KURRI KURRI",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1193052974": {
+      "name_en": "NEW ASPIRATION CITY",
+      "name_zh": "新抱负城",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1199071894": {
+      "name_en": "PARRHESIA",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1199462527": {
+      "name_en": "REMEMBRANCE",
+      "name_zh": "追忆城",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1201038992": {
+      "name_en": "BEACHVIEW",
+      "name_zh": "海景城",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1230494439": {
+      "name_en": "UTOPIA VAREN",
+      "name_zh": "",
+      "type": "Megafactory",
+      "type_zh": "巨型工厂",
+      "faction": "Automaton",
+      "faction_zh": "机器人"
+    },
+    "1235784042": {
+      "name_en": "GEM LICKET",
+      "name_zh": "",
+      "type": "Megafactory",
+      "type_zh": "巨型工厂",
+      "faction": "Automaton",
+      "faction_zh": "机器人"
+    },
+    "1239520232": {
+      "name_en": "NEW HOPE CITY",
+      "name_zh": "新希望城",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1273177678": {
+      "name_en": "EXALT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1289084629": {
+      "name_en": "MINERAL REFINEMENT WORKS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1312916665": {
+      "name_en": "GREATWOOD MILLS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1322103873": {
+      "name_en": "BARREN WARD",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1329166626": {
+      "name_en": "KNIGHT'S HONOR",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1338066975": {
+      "name_en": "WORKSONG",
+      "name_zh": "工歌城",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1344426011": {
+      "name_en": "NO COMPOUND",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1365889454": {
+      "name_en": "BENEVOLENCE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1411801971": {
+      "name_en": "VICTORY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1415969325": {
+      "name_en": "BRAWFERMLAND",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1428185423": {
+      "name_en": "ANTBOOT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1447385649": {
+      "name_en": "DIGITI",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1447639542": {
+      "name_en": "WEST BROKER",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1451291824": {
+      "name_en": "EDWARD'S GRAVE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1468847276": {
+      "name_en": "NUOVA ROMA",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1475859103": {
+      "name_en": "URSOOT NINE",
+      "name_zh": "乌尔苏特九号",
+      "type": "Cyberstan Megafactory",
+      "type_zh": "赛博斯坦巨型工厂",
+      "faction": "Automaton",
+      "faction_zh": "机器人"
+    },
+    "1479079406": {
+      "name_en": "EAST REST",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1501066740": {
+      "name_en": "LIFEBLOOD",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1512842277": {
+      "name_en": "OMNIPARITUS",
+      "name_zh": "全平等巨型工厂",
+      "type": "Cyberstan Megafactory",
+      "type_zh": "赛博斯坦巨型工厂",
+      "faction": "Automaton",
+      "faction_zh": "机器人"
+    },
+    "1514913854": {
+      "name_en": "EXCITEMENT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1523836342": {
+      "name_en": "WASTEMOUNT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1543050297": {
+      "name_en": "DOSTOINSTVO",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1562611653": {
+      "name_en": "SCALD",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1578230839": {
+      "name_en": "NEW NEWTONVILLE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1599927394": {
+      "name_en": "KALASATAMA PORT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1603459330": {
+      "name_en": "FREE APARTMENTS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1613437962": {
+      "name_en": "GRAVITAS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1623710024": {
+      "name_en": "NEW VICTORY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1633627715": {
+      "name_en": "VIBRANCY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1653634596": {
+      "name_en": "OBSERVATORY 6",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1654362284": {
+      "name_en": "SARAH SWIFT DAM",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1668618298": {
+      "name_en": "DIPLOMACY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1676064266": {
+      "name_en": "PHAM'S SITE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1688960258": {
+      "name_en": "ICE BEND",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1690681912": {
+      "name_en": "BOPSFIELD",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1701644792": {
+      "name_en": "ORBSHAM",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1702672301": {
+      "name_en": "UNDERVATTEN",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1713282699": {
+      "name_en": "REBELSGRAVE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1725242014": {
+      "name_en": "DOWNPOUR",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1750980320": {
+      "name_en": "PROSPERITY CITY",
+      "name_zh": "繁荣城",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1759245992": {
+      "name_en": "NEKK POND",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1761215575": {
+      "name_en": "EASTCLEFT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1762725992": {
+      "name_en": "BASE CAMP 8",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1791361107": {
+      "name_en": "LAGERLÖF CITY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1820689153": {
+      "name_en": "MT MONUMENT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1838126407": {
+      "name_en": "DEMOCRACY'S LANDING",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1842220312": {
+      "name_en": "LASTOME",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1854961214": {
+      "name_en": "VENERATION",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1872830438": {
+      "name_en": "APPROVAL CITY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1874705974": {
+      "name_en": "REGISTER",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1878476075": {
+      "name_en": "TECHNOLOCKIA ALLATEED",
+      "name_zh": "",
+      "type": "Megafactory",
+      "type_zh": "巨型工厂",
+      "faction": "Automaton",
+      "faction_zh": "机器人"
+    },
+    "1881788943": {
+      "name_en": "SAMEN-STARK",
+      "name_zh": "",
+      "type": "Megafactory",
+      "type_zh": "巨型工厂",
+      "faction": "Automaton",
+      "faction_zh": "机器人"
+    },
+    "1897395642": {
+      "name_en": "GRAFSART",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1915702028": {
+      "name_en": "COZY FLATS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1946203146": {
+      "name_en": "NEW PARADISE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1954453569": {
+      "name_en": "SCARLET HAVEN",
+      "name_zh": "猩红避风港",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1954581243": {
+      "name_en": "FREECREST",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1978368732": {
+      "name_en": "OLD BRANCH",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "1999301409": {
+      "name_en": "STEEL RESOLVE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2004207949": {
+      "name_en": "HAVEN",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2006541056": {
+      "name_en": "SAORSA GLEN",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2007842501": {
+      "name_en": "HABITAT RED-2",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2024755529": {
+      "name_en": "HANDAKAS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2033316867": {
+      "name_en": "BATU BELIG",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2057457464": {
+      "name_en": "LOKAHEIM",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2069832250": {
+      "name_en": "QUELLED DISSENT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2095568588": {
+      "name_en": "NEW PENG",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2098963156": {
+      "name_en": "PLETHORA",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2106184075": {
+      "name_en": "SHADY OAKS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2126832849": {
+      "name_en": "HUMAN WILL",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2130828005": {
+      "name_en": "GLOBULUS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2140217517": {
+      "name_en": "YATAKHANE 263",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2143424881": {
+      "name_en": "CONVENIENCE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2146650468": {
+      "name_en": "DARROWSHOME",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2180989349": {
+      "name_en": "GRACIOUS LIBERTY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2184145680": {
+      "name_en": "TOPSOIL",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2185109890": {
+      "name_en": "LOGISTICS HUB 188-B",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2185475541": {
+      "name_en": "DIVER'S GLORY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2187047436": {
+      "name_en": "DISCOVERY GLEN",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2190098981": {
+      "name_en": "HAKU CITY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2193235528": {
+      "name_en": "BRIGHT WING",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2231267715": {
+      "name_en": "VANQUISHMENT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2232171610": {
+      "name_en": "OLD CONUNDRUM",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2252336577": {
+      "name_en": "QUENCH",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2253802431": {
+      "name_en": "OLD DOVE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2258293610": {
+      "name_en": "NEW STOROUSE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2285651547": {
+      "name_en": "LOOKOUT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2293980636": {
+      "name_en": "SHELTER",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2298034348": {
+      "name_en": "HARDY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2300130357": {
+      "name_en": "OMA PEMMA",
+      "name_zh": "",
+      "type": "Megafactory",
+      "type_zh": "巨型工厂",
+      "faction": "Automaton",
+      "faction_zh": "机器人"
+    },
+    "2300653457": {
+      "name_en": "ANDROS DELTA",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2332413862": {
+      "name_en": "KODIAK FALLS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2340207578": {
+      "name_en": "AUTONOMY",
+      "name_zh": "自治巨型工厂",
+      "type": "Cyberstan Megafactory",
+      "type_zh": "赛博斯坦巨型工厂",
+      "faction": "Automaton",
+      "faction_zh": "机器人"
+    },
+    "2345167795": {
+      "name_en": "PINESWOLD",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2368444431": {
+      "name_en": "CELEBRATION",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2391484056": {
+      "name_en": "EAGLE'S LIKENESS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2409136536": {
+      "name_en": "SAPPHIRE LAKE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2418052824": {
+      "name_en": "DEBTOR'S DOWNS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2472296828": {
+      "name_en": "HOLL",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2491531357": {
+      "name_en": "PADOSAN",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2500124294": {
+      "name_en": "MEGACORPUS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2507971325": {
+      "name_en": "MALLSTRIP NODES",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2509774688": {
+      "name_en": "OLUFSEN'S FOOTPRINT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2519594311": {
+      "name_en": "CLOCKSTOP",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2519745557": {
+      "name_en": "LACED STRAIT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2541292675": {
+      "name_en": "ASPEN HILLS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2541809256": {
+      "name_en": "QUASAR",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2544875580": {
+      "name_en": "HUNTER'S BLUFF",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2547946895": {
+      "name_en": "STRENGTH",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2557369266": {
+      "name_en": "OTARU'S PLEDGE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2563609963": {
+      "name_en": "DRYWELL",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2577020579": {
+      "name_en": "SOLIDARITET",
+      "name_zh": "团结巨型工厂",
+      "type": "Cyberstan Megafactory",
+      "type_zh": "赛博斯坦巨型工厂",
+      "faction": "Automaton",
+      "faction_zh": "机器人"
+    },
+    "2581434266": {
+      "name_en": "INTREPIDNESS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2591044773": {
+      "name_en": "BIRTH",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2592017616": {
+      "name_en": "XIRAN'S CLAIM",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2617273113": {
+      "name_en": "PRAVOGRAD",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2634421583": {
+      "name_en": "TIMELY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2634960640": {
+      "name_en": "LURZA",
+      "name_zh": "卢尔扎",
+      "type": "Cyberstan Megafactory",
+      "type_zh": "赛博斯坦巨型工厂",
+      "faction": "Automaton",
+      "faction_zh": "机器人"
+    },
+    "2650088088": {
+      "name_en": "FAMILY GROVE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2659108161": {
+      "name_en": "LOGISTICS HUB 232-B",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2689075072": {
+      "name_en": "GREATER ATLANTEAN POWER PLANT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2696938432": {
+      "name_en": "UNGU",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2712707536": {
+      "name_en": "DARKWELL",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2719536576": {
+      "name_en": "DEEPWELL",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2727770200": {
+      "name_en": "VERVE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2735744233": {
+      "name_en": "STAR KIELD",
+      "name_zh": "星盾巨型工厂",
+      "type": "Cyberstan Megafactory",
+      "type_zh": "赛博斯坦巨型工厂",
+      "faction": "Automaton",
+      "faction_zh": "机器人"
+    },
+    "2741839635": {
+      "name_en": "INVESTMENT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2751322458": {
+      "name_en": "GUNPOWDER MEADOWS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2762012044": {
+      "name_en": "OL' OLDHAM",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2775422932": {
+      "name_en": "STARPASS",
+      "name_zh": "星关",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2788606019": {
+      "name_en": "RESILIENCE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2832454199": {
+      "name_en": "MESSAGER'S MESA",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2849889311": {
+      "name_en": "LUXE POINT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2853318855": {
+      "name_en": "ISEGORIA",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2876102528": {
+      "name_en": "PERMACURIS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2895050350": {
+      "name_en": "FIREFLY MEADOWS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2903117961": {
+      "name_en": "EAGLEMOUNT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2919580452": {
+      "name_en": "NEW TOKYO",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2936987719": {
+      "name_en": "FREEDOM ETERNAL",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "2939223654": {
+      "name_en": "DYN ALPHA 534-2",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3006088005": {
+      "name_en": "SHED",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3021776166": {
+      "name_en": "HUMANITY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3028191212": {
+      "name_en": "MAJOSYRI",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3034375188": {
+      "name_en": "FROSTOWN",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3036848565": {
+      "name_en": "SEQUIM",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3039275068": {
+      "name_en": "COMMUNEFALLS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3042839498": {
+      "name_en": "PEDIS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3054618608": {
+      "name_en": "VOTER'S FALLOW",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3066706899": {
+      "name_en": "HILDOARA CENTRAL",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3067104866": {
+      "name_en": "ERSATZ",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3090254958": {
+      "name_en": "PERIWINKLE MILLS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3106360883": {
+      "name_en": "TRAITOR'S END",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3109135198": {
+      "name_en": "MEMORIALS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3116199682": {
+      "name_en": "ANNWN",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3130397378": {
+      "name_en": "PERSEVERANCE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3147829923": {
+      "name_en": "PO'S RAVENNA",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3161124521": {
+      "name_en": "QZ-4",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3164536732": {
+      "name_en": "SEASSEFYRE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3175334400": {
+      "name_en": "AGARTHA",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3179108272": {
+      "name_en": "ADAM PARK",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3184875338": {
+      "name_en": "GENERATORSVILLE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3185820932": {
+      "name_en": "CONSENSUS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3188612954": {
+      "name_en": "FORT SANGUINE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3194418120": {
+      "name_en": "RESOLVE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3205582835": {
+      "name_en": "ACCOUNTANT GRAEBER",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3212629027": {
+      "name_en": "MAGNITUDE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3212687176": {
+      "name_en": "PERSISTENCE GATE",
+      "name_zh": "",
+      "type": "Megafactory",
+      "type_zh": "巨型工厂",
+      "faction": "Automaton",
+      "faction_zh": "机器人"
+    },
+    "3216000044": {
+      "name_en": "MASKIN",
+      "name_zh": "",
+      "type": "Megafactory",
+      "type_zh": "巨型工厂",
+      "faction": "Automaton",
+      "faction_zh": "机器人"
+    },
+    "3263074211": {
+      "name_en": "CARBONDALE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3263317504": {
+      "name_en": "RESPITE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3272102382": {
+      "name_en": "SUPERIORITY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3283689576": {
+      "name_en": "CORNUCOPOLIS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3291554432": {
+      "name_en": "HEART FLATS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3309151713": {
+      "name_en": "BARRACKSBURG",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3311068219": {
+      "name_en": "GEMSTELLE GENERATOR",
+      "name_zh": "",
+      "type": "Megafactory",
+      "type_zh": "巨型工厂",
+      "faction": "Automaton",
+      "faction_zh": "机器人"
+    },
+    "3320001654": {
+      "name_en": "EAGLESTAR ETERNAL",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3342476592": {
+      "name_en": "FAMEWOLF PEAK",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3342871593": {
+      "name_en": "ADVENTURE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3363260441": {
+      "name_en": "OBEDIENCE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3368734830": {
+      "name_en": "TOIL",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3373033616": {
+      "name_en": "MORSKIE OKO",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3380242454": {
+      "name_en": "TRANSCENDENCE",
+      "name_zh": "超越巨型工厂",
+      "type": "Cyberstan Megafactory",
+      "type_zh": "赛博斯坦巨型工厂",
+      "faction": "Automaton",
+      "faction_zh": "机器人"
+    },
+    "3385219022": {
+      "name_en": "COUNCILLOR RORA",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3404329179": {
+      "name_en": "CAMRAT FOR",
+      "name_zh": "卡姆拉特福",
+      "type": "Cyberstan Megafactory",
+      "type_zh": "赛博斯坦巨型工厂",
+      "faction": "Automaton",
+      "faction_zh": "机器人"
+    },
+    "3421372928": {
+      "name_en": "SONGGUO CUN",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3455315905": {
+      "name_en": "NEW COB",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3455957267": {
+      "name_en": "FRESH ORCHARDS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3491570579": {
+      "name_en": "ON-EARSAHOU",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3493472115": {
+      "name_en": "MOBERG'S DREAM",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3495232119": {
+      "name_en": "OMA PEMMA",
+      "name_zh": "",
+      "type": "Megafactory",
+      "type_zh": "巨型工厂",
+      "faction": "Automaton",
+      "faction_zh": "机器人"
+    },
+    "3510978126": {
+      "name_en": "ZONE 3",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3513777986": {
+      "name_en": "SEORAKSAN",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3540948886": {
+      "name_en": "XIAMEN ANEW",
+      "name_zh": "新厦门",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3550784979": {
+      "name_en": "VILHELMINA DOROTHEA FREDRIKA",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3553590218": {
+      "name_en": "RINKTOWN",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3568007842": {
+      "name_en": "VOTING DISTRICT F-012357",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3585703392": {
+      "name_en": "GRAPESHOT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3600431647": {
+      "name_en": "TECHOLOCKY",
+      "name_zh": "",
+      "type": "Megafactory",
+      "type_zh": "巨型工厂",
+      "faction": "Automaton",
+      "faction_zh": "机器人"
+    },
+    "3603744514": {
+      "name_en": "INDUSTRY ALLATEED",
+      "name_zh": "",
+      "type": "Megafactory",
+      "type_zh": "巨型工厂",
+      "faction": "Automaton",
+      "faction_zh": "机器人"
+    },
+    "3607786620": {
+      "name_en": "SLAYER CITY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3612551140": {
+      "name_en": "HEATHERFIELD",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3625692119": {
+      "name_en": "CHAIRMAN OKOTE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3626214155": {
+      "name_en": "GRAFSWALLIT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3634134154": {
+      "name_en": "PIONEER'S DREAM",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3644870667": {
+      "name_en": "DOGTOWN",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3647907388": {
+      "name_en": "ZENITH",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3677320822": {
+      "name_en": "RIZIO'S VISION",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3687523144": {
+      "name_en": "NON-PARTISAN",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3710473299": {
+      "name_en": "PIT 8",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3732722501": {
+      "name_en": "EVOLUTION PLATS",
+      "name_zh": "",
+      "type": "Megafactory",
+      "type_zh": "巨型工厂",
+      "faction": "Automaton",
+      "faction_zh": "机器人"
+    },
+    "3756959393": {
+      "name_en": "KELLA METAMORPH",
+      "name_zh": "",
+      "type": "Megafactory",
+      "type_zh": "巨型工厂",
+      "faction": "Automaton",
+      "faction_zh": "机器人"
+    },
+    "3775882537": {
+      "name_en": "ESCAPADE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3839797397": {
+      "name_en": "REWA",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3841350324": {
+      "name_en": "QUASAR",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3849073717": {
+      "name_en": "PILOT'S BERTH",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3851016682": {
+      "name_en": "GRAFSEAD",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3858818769": {
+      "name_en": "SYZYGY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3862302711": {
+      "name_en": "PEASE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3878380748": {
+      "name_en": "SAPPORO",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3885625492": {
+      "name_en": "LIFESWORTH",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3895412065": {
+      "name_en": "FOUR CROWNS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3896987202": {
+      "name_en": "SEVERITY",
+      "name_zh": "严峻城",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3900513024": {
+      "name_en": "VÁHTJER",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3910908375": {
+      "name_en": "GYEONGSEONG",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3911522018": {
+      "name_en": "KILLJOY TOWN",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3921926208": {
+      "name_en": "FREEDOM'S TORCH",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3924472281": {
+      "name_en": "CHATOYANT",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3950276676": {
+      "name_en": "CAMP LEIGHTON",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3958784315": {
+      "name_en": "ADMINISTRATIVE CENTER 02",
+      "name_zh": "行政中心02",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "3964263469": {
+      "name_en": "ALTONBURG",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4014866766": {
+      "name_en": "FUTURE PRIDE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4028778105": {
+      "name_en": "CRYSTAL SLOPES",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4038285524": {
+      "name_en": "MALMBERGET",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4039645448": {
+      "name_en": "MINE 902",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4051063223": {
+      "name_en": "SYCAMORE GARDENS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4059243365": {
+      "name_en": "HOPESHIRE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4065420956": {
+      "name_en": "SETTLEMENT 7",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4087006817": {
+      "name_en": "XIN FUZHOU",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4099883014": {
+      "name_en": "WALNUT ACRES",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4101984974": {
+      "name_en": "INDEPENDENCE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4121418923": {
+      "name_en": "HILJAISUUS",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4127238767": {
+      "name_en": "FILIBUSTER",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4132827034": {
+      "name_en": "EAGLECRY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4151302370": {
+      "name_en": "CLE ELUM REDIVIVA",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4162876257": {
+      "name_en": "DIVER'S REST",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4179557814": {
+      "name_en": "HAERSTVIK",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4187567384": {
+      "name_en": "NYA SKELLEFTEA",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4192092503": {
+      "name_en": "FODDER GORGE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4196558004": {
+      "name_en": "EAGLEOPOLIS",
+      "name_zh": "鹰都",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4204734822": {
+      "name_en": "KINABATANGAN",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4221006651": {
+      "name_en": "SCHOLAR'S MOOR",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4237135854": {
+      "name_en": "VAULT CITY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4248413283": {
+      "name_en": "GEM LICKET",
+      "name_zh": "",
+      "type": "Megafactory",
+      "type_zh": "巨型工厂",
+      "faction": "Automaton",
+      "faction_zh": "机器人"
+    },
+    "4253491601": {
+      "name_en": "ONSEN",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4264188855": {
+      "name_en": "MIRAGE",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4269009782": {
+      "name_en": "EXO CITY",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    },
+    "4275209727": {
+      "name_en": "FUTURIA",
+      "name_zh": "",
+      "type": "Metropolis",
+      "type_zh": "大都市",
+      "faction": "Super Earth",
+      "faction_zh": "超级地球"
+    }
+  }
+}

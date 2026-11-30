@@ -60,10 +60,12 @@ type App struct {
 	frameDraggingPanel PanelID
 
 	// Left navigator state
-	showPlanetNav   bool
-	planetQuery     string
-	planetFilter    int
-	planetListState ui.ListState
+	showPlanetNav      bool
+	planetQuery        string
+	planetFilter       int
+	planetBiomeFilter  string
+	planetHazardFilter string
+	planetListState    ui.ListState
 
 	// Right console state
 	rightTab        int // 0=Variants, 1=Proxy
@@ -128,6 +130,8 @@ func NewApp() (*App, error) {
 		rightSidebarW:       float32(config.NormalizeSidebarWidth(settings.RightSidebarWidth, config.DefaultRightSidebarWidth)),
 		panelSides:          panelSides,
 		showPlanetNav:       true,
+		planetBiomeFilter:   "全部地貌",
+		planetHazardFilter:  "全部天气",
 		effectGroup:         "全部",
 		valueOverrideInputs: make(map[int]float64),
 	}
@@ -1070,6 +1074,13 @@ func (a *App) stopProxy() {
 	a.proxySrv.Stop()
 }
 
+func (a *App) hasActivePlanetFilter() bool {
+	return a.planetFilter != 0 ||
+		(a.planetBiomeFilter != "" && a.planetBiomeFilter != "全部地貌") ||
+		(a.planetHazardFilter != "" && a.planetHazardFilter != "全部天气") ||
+		strings.TrimSpace(a.planetQuery) != ""
+}
+
 func (a *App) filteredPlanets() []*catalog.Planet {
 	q := strings.TrimSpace(strings.ToLower(a.planetQuery))
 	tm := a.targetMap()
@@ -1100,13 +1111,47 @@ func (a *App) filteredPlanets() []*catalog.Planet {
 			if !pl.HasCampaign {
 				continue
 			}
+		case 7:
+			if len(pl.Regions) == 0 {
+				continue
+			}
+		}
+		if a.planetBiomeFilter != "" && a.planetBiomeFilter != "全部地貌" && pl.BiomeZH != a.planetBiomeFilter {
+			continue
+		}
+		if a.planetHazardFilter == "无特殊天气" {
+			if len(pl.HazardsZH) > 0 {
+				continue
+			}
+		} else if a.planetHazardFilter != "" && a.planetHazardFilter != "全部天气" && !slices.Contains(pl.HazardsZH, a.planetHazardFilter) {
+			continue
 		}
 		if q != "" {
 			idStr := strconv.Itoa(pl.ID)
-			if !strings.Contains(strings.ToLower(pl.NameZH), q) &&
-				!strings.Contains(strings.ToLower(pl.NameEN), q) &&
-				!strings.Contains(strings.ToLower(pl.SectorZH), q) &&
-				!strings.Contains(idStr, q) {
+			matched := strings.Contains(strings.ToLower(pl.NameZH), q) ||
+				strings.Contains(strings.ToLower(pl.NameEN), q) ||
+				strings.Contains(strings.ToLower(pl.SectorZH), q) ||
+				strings.Contains(strings.ToLower(pl.BiomeZH), q) ||
+				strings.Contains(strings.ToLower(pl.BiomeEN), q) ||
+				strings.Contains(idStr, q)
+			if !matched {
+				for _, hz := range pl.HazardsZH {
+					if strings.Contains(strings.ToLower(hz), q) {
+						matched = true
+						break
+					}
+				}
+			}
+			if !matched {
+				for _, reg := range pl.Regions {
+					if strings.Contains(strings.ToLower(reg.NameZH), q) ||
+						strings.Contains(strings.ToLower(reg.NameEN), q) {
+						matched = true
+						break
+					}
+				}
+			}
+			if !matched {
 				continue
 			}
 		}
