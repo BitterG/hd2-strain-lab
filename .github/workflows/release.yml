@@ -2,27 +2,112 @@ name: Release
 
 on:
   push:
+    branches:
+      - 'main'
     tags:
       - 'v*'
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag name (e.g. v1.4.0)'
-        required: true
-        default: 'v1.4.0'
+        description: 'Release tag name (optional, defaults to v<version> from mygo.json)'
+        required: false
+        default: ''
+
+concurrency:
+  group: release-publish
+  cancel-in-progress: false
 
 permissions:
   contents: write
 
 jobs:
+  prepare:
+    name: Resolve Release Target
+    runs-on: ubuntu-latest
+    outputs:
+      should_release: ${{ steps.meta.outputs.should_release }}
+      tag: ${{ steps.meta.outputs.tag }}
+      target_sha: ${{ steps.meta.outputs.target_sha }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Resolve release target
+        id: meta
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          set -euo pipefail
+
+          read_mygo_version() {
+            local version
+            version=$(jq -r '.version // empty' mygo.json)
+            if [[ -z "$version" ]]; then
+              echo "::error::Missing version field in mygo.json"
+              exit 1
+            fi
+            if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+              echo "::error::Invalid semver in mygo.json: '$version'"
+              exit 1
+            fi
+            printf 'v%s' "$version"
+          }
+
+          input_tag=$(printf '%s' "$INPUT_TAG" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            if [[ -n "$input_tag" ]]; then
+              tag="$input_tag"
+              if [[ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]]; then
+                git fetch --depth=1 origin "refs/tags/$tag"
+                target_sha=$(git rev-parse FETCH_HEAD)
+              else
+                target_sha=$(git rev-parse HEAD)
+              fi
+            else
+              tag=$(read_mygo_version)
+              target_sha=$(git rev-parse HEAD)
+            fi
+            should_release="true"
+            echo "Manual dispatch: will release $tag at $target_sha."
+          elif [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == refs/tags/v* ]]; then
+            tag="${GITHUB_REF_NAME}"
+            target_sha=$(git rev-parse HEAD)
+            should_release="true"
+            echo "Tag push: will release $tag at $target_sha."
+          else
+            tag=$(read_mygo_version)
+            target_sha=$(git rev-parse HEAD)
+            if gh release view "$tag" >/dev/null 2>&1; then
+              should_release="false"
+              echo "Release $tag already exists; bump mygo.json version to publish a new release."
+            else
+              should_release="true"
+              echo "Release $tag does not exist yet; will build, tag, and publish at $target_sha."
+            fi
+          fi
+
+          {
+            echo "should_release=$should_release"
+            echo "tag=$tag"
+            echo "target_sha=$target_sha"
+          } >> "$GITHUB_OUTPUT"
+
   release-windows:
     name: Build & Publish Windows Release
+    needs: prepare
+    if: needs.prepare.outputs.should_release == 'true'
     runs-on: windows-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
+          ref: ${{ needs.prepare.outputs.target_sha }}
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -31,27 +116,40 @@ jobs:
           cache: true
 
       - name: Run vet and unit tests
+        shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           go vet ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           go test -count=1 -skip TestRefreshFromLiveAPI ./...
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build Windows executable
+        shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
           go build -ldflags="-H windowsgui -s -w" -o hd2-strain-lab.exe .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $hash = (Get-FileHash .\hd2-strain-lab.exe -Algorithm SHA256).Hash.ToLower()
           "$hash  hd2-strain-lab.exe" | Out-File -Encoding ascii SHA256SUMS.txt
 
       - name: Create or Update GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          TARGET_SHA: ${{ needs.prepare.outputs.target_sha }}
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $tag = "${{ github.event.inputs.tag || github.ref_name }}"
+          $tag = $env:RELEASE_TAG
+          $targetSha = $env:TARGET_SHA
           $repo = "${{ github.repository }}"
 
           function Get-ChangelogSection {
             param([string]$Path, [string]$Tag, [string]$Repo)
+            if (-not (Test-Path $Path)) {
+              return $null
+            }
             $lines = Get-Content -Path $Path -Encoding utf8
             $escaped = [regex]::Escape($Tag)
             $inSection = $false
@@ -68,41 +166,22 @@ jobs:
             }
             $body = ($buf -join "`n").Trim()
             if (-not $body) {
-              $body = "HD2 Strain Lab $Tag"
+              return $null
             }
             $footer = @(
               "",
               "---",
-              '- 下载 `hd2-strain-lab.exe` 直接运行；修改战况刷新频率后重启一次游戏即可生效。',
+              '- 下载 `hd2-strain-lab.exe` 直接运行；附带 `SHA256SUMS.txt` 可用于校验文件完整性。',
               "- 完整更新日志：[CHANGELOG.md](https://github.com/$Repo/blob/$Tag/CHANGELOG.md)"
             ) -join "`n"
             return "$body`n$footer"
           }
 
-          # Non-destructively trim previously accumulated releases to their own single-version notes
-          $changelogLines = Get-Content -Path .\CHANGELOG.md -Encoding utf8
-          foreach ($line in $changelogLines) {
-            if ($line -match '^##\s+(v[^\s(]+)') {
-              $oldTag = $matches[1]
-              if ($oldTag -eq $tag) { continue }
-              try {
-                $ErrorActionPreference = "Continue"
-                gh release view "$oldTag" *> $null
-                $oldExists = ($LASTEXITCODE -eq 0)
-                $ErrorActionPreference = "Stop"
-                if ($oldExists) {
-                  $oldNotes = Get-ChangelogSection -Path .\CHANGELOG.md -Tag $oldTag -Repo $repo
-                  $oldNotes | Set-Content -Path .\old_release_notes.md -Encoding utf8
-                  gh release edit "$oldTag" --notes-file .\old_release_notes.md
-                }
-              } catch {
-                Write-Warning "Failed to tidy release notes for ${oldTag}: $_"
-              }
-            }
-          }
-
           $releaseNotes = Get-ChangelogSection -Path .\CHANGELOG.md -Tag $tag -Repo $repo
-          $releaseNotes | Set-Content -Path .\release_notes.md -Encoding utf8
+          $hasChangelogSection = -not [string]::IsNullOrWhiteSpace($releaseNotes)
+          if ($hasChangelogSection) {
+            $releaseNotes | Set-Content -Path .\release_notes.md -Encoding utf8
+          }
 
           $ErrorActionPreference = "Continue"
           gh release view "$tag" *> $null
@@ -110,16 +189,36 @@ jobs:
           $ErrorActionPreference = "Stop"
 
           if ($exists) {
-            gh release edit "$tag" `
-              --title "HD2 Strain Lab $tag" `
-              --notes-file .\release_notes.md `
-              --latest
+            if ($hasChangelogSection) {
+              gh release edit "$tag" `
+                --title "HD2 Strain Lab $tag" `
+                --notes-file .\release_notes.md `
+                --latest
+            } else {
+              gh release edit "$tag" `
+                --title "HD2 Strain Lab $tag" `
+                --latest
+            }
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             gh release upload "$tag" .\hd2-strain-lab.exe .\SHA256SUMS.txt --clobber
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           } else {
-            gh release create "$tag" `
-              --title "HD2 Strain Lab $tag" `
-              --notes-file .\release_notes.md `
-              --latest `
-              .\hd2-strain-lab.exe `
-              .\SHA256SUMS.txt
+            if ($hasChangelogSection) {
+              gh release create "$tag" `
+                --target "$targetSha" `
+                --title "HD2 Strain Lab $tag" `
+                --notes-file .\release_notes.md `
+                --latest `
+                .\hd2-strain-lab.exe `
+                .\SHA256SUMS.txt
+            } else {
+              gh release create "$tag" `
+                --target "$targetSha" `
+                --title "HD2 Strain Lab $tag" `
+                --generate-notes `
+                --latest `
+                .\hd2-strain-lab.exe `
+                .\SHA256SUMS.txt
+            }
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }

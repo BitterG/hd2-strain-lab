@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-windows:
@@ -52,23 +52,3 @@ jobs:
             SHA256SUMS.txt
           retention-days: 30
           if-no-files-found: error
-
-      - name: Remove legacy nightly rolling release if present
-        if: github.event_name != 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Continue"
-          gh release view nightly *> $null
-          if ($LASTEXITCODE -eq 0) {
-            $ErrorActionPreference = "Stop"
-            gh release delete nightly --yes --cleanup-tag
-          } else {
-            $hasTag = @(git ls-remote --tags origin refs/tags/nightly)
-            if ($hasTag.Count -gt 0) {
-              $ErrorActionPreference = "Stop"
-              git push origin :refs/tags/nightly
-            }
-          }
-          exit 0
