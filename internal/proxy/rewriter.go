@@ -30,6 +30,7 @@ var effectPairs = [][2]int{
 	{1413, 1414},
 	{1430, 1431},
 	{1434, 1433},
+	{1435, 1436},
 }
 
 var nativeEnemyEffects = map[int]int{

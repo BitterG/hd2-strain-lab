@@ -738,3 +738,104 @@ func TestRewriteGameClientPolling(t *testing.T) {
 		t.Fatalf("expected featureConfiguration preserved, got %+v", feats)
 	}
 }
+
+func TestRewriteStatusCyberSquadronPairAndGlobalDisable(t *testing.T) {
+	// 1. Selecting #1436 (type 71 presence) auto-pairs #1435 (type 40 map tag), and vice versa.
+	for _, tc := range []struct {
+		name  string
+		input []int
+	}{
+		{name: "select_presence_1436", input: []int{1436}},
+		{name: "select_tag_1435", input: []int{1435}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			plan := config.Plan{
+				Schema: 2,
+				Targets: []config.PlanetTarget{
+					{
+						Planet:  112,
+						Enabled: true,
+						Effects: tc.input,
+					},
+				},
+			}
+			ctx := &RewriteContext{
+				AllowedEffects: map[int]bool{1435: true, 1436: true},
+				EffectTypes:    map[int]int{1435: 40, 1436: 71},
+				CampaignIDs:    make(map[int]int),
+				DefenseStates:  make(map[int]DefenseState),
+			}
+			out, summary, err := RewriteStatus(assets.StatusSampleJSON, plan, ctx)
+			if err != nil {
+				t.Fatalf("RewriteStatus failed: %v", err)
+			}
+			if summary.EffectsAdded < 2 {
+				t.Fatalf("expected both #1435 and #1436 added, got %+v", summary)
+			}
+			var doc map[string]any
+			if err := json.Unmarshal(out, &doc); err != nil {
+				t.Fatalf("decode output failed: %v", err)
+			}
+			if !hasPlanetEffect(doc, 112, 1435) || !hasPlanetEffect(doc, 112, 1436) {
+				t.Fatalf("expected paired #1435 and #1436 on planet 112")
+			}
+		})
+	}
+
+	// 2. Disabling #1435/#1436 from live-like globalEvents on Vernen Wells (#112)
+	// removes them from #112 while preserving #1362 on #112 and keeping #110/#198 intact.
+	raw := []byte(`{
+		"warId": 801,
+		"time": 88900000,
+		"planetStatus": [
+			{"index": 110, "owner": 1, "health": 1500000, "players": 1000, "position": {"x": -0.2, "y": 0.3}},
+			{"index": 112, "owner": 1, "health": 1500000, "players": 3000, "position": {"x": -0.27, "y": 0.38}},
+			{"index": 198, "owner": 1, "health": 1500000, "players": 1200, "position": {"x": -0.3, "y": 0.4}}
+		],
+		"planetActiveEffects": [
+			{"index": 112, "galacticEffectId": 1360},
+			{"index": 112, "galacticEffectId": 1361}
+		],
+		"globalEvents": [
+			{"eventId": 1501130, "effectIds": [1362, 1435, 1436], "planetIndices": [110, 198, 112], "expireTime": 88956076}
+		]
+	}`)
+	plan := config.Plan{
+		Schema: 2,
+		Targets: []config.PlanetTarget{
+			{
+				Planet:                112,
+				Enabled:               true,
+				DisabledNativeEffects: []int{1435, 1436},
+			},
+		},
+	}
+	ctx := &RewriteContext{
+		AllowAllEffects: true,
+		CampaignIDs:     make(map[int]int),
+		DefenseStates:   make(map[int]DefenseState),
+	}
+	out, summary, err := RewriteStatus(raw, plan, ctx)
+	if err != nil {
+		t.Fatalf("RewriteStatus disable globalEvents failed: %v", err)
+	}
+	if summary.EffectsRemoved == 0 {
+		t.Fatalf("expected disabled globalEvents effects removed, got %+v", summary)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(out, &doc); err != nil {
+		t.Fatalf("decode output failed: %v", err)
+	}
+	if hasPlanetEffect(doc, 112, 1435) || hasPlanetEffect(doc, 112, 1436) {
+		t.Fatalf("expected #1435 and #1436 removed from planet 112")
+	}
+	if !hasPlanetEffect(doc, 112, 1362) {
+		t.Fatalf("expected #1362 preserved on planet 112 via planetActiveEffects")
+	}
+	geList, _ := asSlice(doc["globalEvents"])
+	ge0, _ := asMap(geList[0])
+	pIndices, _ := asSlice(ge0["planetIndices"])
+	if len(pIndices) != 2 {
+		t.Fatalf("expected globalEvent planetIndices [110, 198], got %v", pIndices)
+	}
+}

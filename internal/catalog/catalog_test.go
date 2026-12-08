@@ -168,6 +168,8 @@ func TestWikiTranslationsPresent(t *testing.T) {
 		1431: "腐蚀变种",
 		1432: "毒瘴变种",
 		1433: "毒瘴变种",
+		1435: "机器人网络中队",
+		1436: "机器人网络中队",
 	}
 	for id, substr := range checks {
 		eff, ok := g.EffectsByID[id]
@@ -218,8 +220,8 @@ func TestCatalogCategoriesAndCorrectedLabels(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadEmbedded failed: %v", err)
 	}
-	if len(g.Effects) != 315 {
-		t.Fatalf("expected 315 effects, got %d", len(g.Effects))
+	if len(g.Effects) != 317 {
+		t.Fatalf("expected 317 effects, got %d", len(g.Effects))
 	}
 
 	allowedGroups := map[string]bool{
@@ -298,6 +300,10 @@ func TestCatalogCategoriesAndCorrectedLabels(t *testing.T) {
 		{1217, "空间站与战术行动", "民主空间站"},
 		{1336, "未解效果", "未解效果 #1336"},
 		{1429, "未解效果", "未解效果 #1429"},
+		{1432, "敌情与变种", "毒瘴变种"},
+		{1433, "敌情与变种", "毒瘴变种 (虫窝)"},
+		{1435, "配套星图词条", "机器人网络中队（配套词条）"},
+		{1436, "设施与星球标记", "机器人网络中队"},
 	}
 	for _, tc := range checks {
 		eff, ok := g.EffectsByID[tc.id]
