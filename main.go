@@ -9,6 +9,7 @@ import (
 	"hd2-strain-lab/assets"
 	"hd2-strain-lab/internal/bridge"
 	"hd2-strain-lab/internal/uiapp"
+	"hd2-strain-lab/internal/version"
 )
 
 func main() {
@@ -25,7 +26,7 @@ func main() {
 	mygo.Theme.SetSource(mygo.ThemeDark)
 	mygo.App.WhenReady(func() {
 		win := mygo.NewWindow(mygo.WindowOptions{
-			Title:     "HD2 Strain Lab · 绝地潜兵 2 星球变种工坊",
+			Title:     "HD2 Strain Lab " + version.Tag + " · 绝地潜兵 2 星球变种工坊",
 			Width:     1380,
 			Height:    860,
 			MinWidth:  1080,

@@ -14,6 +14,7 @@ import (
 	"hd2-strain-lab/internal/bridge"
 	"hd2-strain-lab/internal/catalog"
 	"hd2-strain-lab/internal/config"
+	"hd2-strain-lab/internal/version"
 )
 
 var (
@@ -1697,6 +1698,30 @@ func (a *App) buildProxyTab(c *ui.Context) {
 					}
 					if ui.Button(c.Key("exp-plan"), "导出方案 JSON").Grow(1).Clicked() {
 						go a.exportPlanDialog()
+					}
+				})
+
+				ui.Divider(c)
+
+				ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(6).Children(func() {
+					verText := "软件版本: " + version.Tag
+					if a.latestRelease != nil {
+						verText += " · 发现新版 " + a.latestRelease.TagName
+					}
+					ui.Text(c, verText).FontSize(a.fs(11.5)).Bold().TextColor(TextDim)
+				})
+				ui.Row(c).Gap(6).Children(func() {
+					chkLbl := "检查更新"
+					if a.checkingUpdate {
+						chkLbl = "检查中..."
+					}
+					if ui.Button(c.Key("proxy-check-upd"), chkLbl).Disabled(a.checkingUpdate).Grow(1).Clicked() {
+						a.triggerUpdateCheck(true)
+					}
+					if ui.Button(c.Key("proxy-open-rel"), "GitHub Releases").Grow(1).Clicked() {
+						if ui.SafeToOpen(version.ReleasesPageURL) {
+							c.OpenURL(version.ReleasesPageURL)
+						}
 					}
 				})
 			})

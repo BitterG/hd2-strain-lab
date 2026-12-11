@@ -17,6 +17,7 @@ import (
 	"hd2-strain-lab/internal/certs"
 	"hd2-strain-lab/internal/config"
 	"hd2-strain-lab/internal/proxy"
+	"hd2-strain-lab/internal/version"
 )
 
 type DockSide string
@@ -91,8 +92,11 @@ type App struct {
 	copyEffectIDs       []int
 	valueOverrideInputs map[int]float64
 
-	refreshing bool
-	toastMsg   string
+	refreshing      bool
+	toastMsg        string
+	latestRelease   *version.ReleaseInfo
+	showUpdatePopup bool
+	checkingUpdate  bool
 }
 
 func NewApp() (*App, error) {
@@ -175,6 +179,7 @@ func (a *App) AttachWindow(win *mygo.Window) {
 		a.stopProxy()
 	})
 	a.triggerLiveRefresh()
+	a.triggerUpdateCheck(false)
 }
 
 func (a *App) fontScale() float32 {
@@ -355,6 +360,10 @@ func (a *App) View(c *ui.Context) {
 		})
 	})
 
+	if a.showUpdatePopup && a.latestRelease != nil {
+		a.buildUpdatePopup(c)
+	}
+
 	a.draggingPanel = a.frameDraggingPanel
 }
 
@@ -378,6 +387,22 @@ func (a *App) buildHeader(c *ui.Context) {
 		ui.Box(c).Padding(2, 8).Radius(999).Background(BlueAccent.Alpha(0.2)).Border(1, BlueAccent.Alpha(0.6)).Children(func() {
 			ui.Text(c, "MYGO GPU").FontSize(a.fs(10)).Bold().TextColor(ui.Hex("#93C5FD"))
 		})
+
+		verPill := ui.Box(c.Key("hdr-version")).Padding(2, 7).Radius(999).Background(BgCard).Border(1, BorderHi).Cursor(ui.CursorPointer).Children(func() {
+			ui.Text(c, version.Tag).FontSize(a.fs(10)).Bold().TextColor(TextDim)
+		})
+		if verPill.Clicked() {
+			a.triggerUpdateCheck(true)
+		}
+
+		if a.latestRelease != nil {
+			updPill := ui.Box(c.Key("hdr-upd-avail")).Padding(2, 7).Radius(999).Background(HD2GoldDim).Border(1, HD2Gold.Alpha(0.7)).Cursor(ui.CursorPointer).Children(func() {
+				ui.Text(c, "⬆ 新版 "+a.latestRelease.TagName).FontSize(a.fs(10)).Bold().TextColor(HD2Gold)
+			})
+			if updPill.Clicked() {
+				a.showUpdatePopup = true
+			}
+		}
 
 		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 			ui.Textf(c, "星球 %d", len(a.galaxy.Planets)).FontSize(a.fs(11.5)).TextColor(TextDim)
@@ -470,6 +495,123 @@ func (a *App) triggerLiveRefresh() {
 			}
 		})
 	}()
+}
+
+func (a *App) triggerUpdateCheck(manual bool) {
+	a.checkUpdateFromURL(version.LatestReleaseAPI, manual)
+}
+
+func (a *App) checkUpdateFromURL(apiURL string, manual bool) {
+	if a.checkingUpdate || a.win == nil {
+		return
+	}
+	a.checkingUpdate = true
+	if manual {
+		a.toastMsg = "正在检查 GitHub 新版本..."
+	}
+	upstream := a.settings.EffectiveUpstreamProxyURL()
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+		defer cancel()
+		info, hasUpdate, err := version.CheckLatestRelease(ctx, apiURL, upstream)
+		if a.win == nil {
+			return
+		}
+		a.win.Update(func() {
+			a.applyUpdateResult(info, hasUpdate, err, manual)
+		})
+	}()
+}
+
+func (a *App) checkUpdateSyncForTest(apiURL string, manual bool) {
+	if a.checkingUpdate {
+		return
+	}
+	a.checkingUpdate = true
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+	defer cancel()
+	info, hasUpdate, err := version.CheckLatestRelease(ctx, apiURL, a.settings.EffectiveUpstreamProxyURL())
+	a.applyUpdateResult(info, hasUpdate, err, manual)
+}
+
+func (a *App) applyUpdateResult(info version.ReleaseInfo, hasUpdate bool, err error, manual bool) {
+	a.checkingUpdate = false
+	if err != nil {
+		if manual {
+			a.toastMsg = "检查更新失败，请稍后重试（不影响正常使用）"
+		}
+		return
+	}
+	if !hasUpdate {
+		if manual {
+			a.toastMsg = fmt.Sprintf("当前已是最新版本 (%s)", version.Tag)
+		}
+		return
+	}
+	cp := info
+	a.latestRelease = &cp
+	if manual || a.settings.IgnoredUpdateTag != info.TagName {
+		a.showUpdatePopup = true
+	}
+}
+
+func (a *App) buildUpdatePopup(c *ui.Context) {
+	rel := a.latestRelease
+	if rel == nil {
+		return
+	}
+	downloadURL := rel.HTMLURL
+	if !ui.SafeToOpen(downloadURL) {
+		downloadURL = version.ReleasesPageURL
+	}
+	summary := version.SummarizeNotes(rel.Body, 2)
+
+	ui.Overlay(c, func() {
+		ui.Column(c.Key("update-popup-card")).
+			Absolute().Right(18).Bottom(18).
+			Width(332*a.panelScale(1.0, 1.2)).
+			Padding(12).Gap(7).Radius(10).
+			Background(BgCard).Border(1.5, HD2Gold).
+			Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, 0.55)).
+			Children(func() {
+				ui.Row(c).FillWidth().AlignItems(ui.Center).Justify(ui.SpaceBetween).Gap(8).Children(func() {
+					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+						ui.Box(c).Padding(1, 6).Radius(999).Background(HD2GoldDim).Border(1, HD2Gold.Alpha(0.6)).Children(func() {
+							ui.Text(c, "UPDATE").FontSize(a.fs(9.5)).Bold().TextColor(HD2Gold)
+						})
+						ui.Text(c, "发现新版本 "+rel.TagName).FontSize(a.fs(13)).Bold().TextColor(HD2Gold)
+					})
+					if ui.Button(c.Key("upd-close"), "✕").Clicked() {
+						a.showUpdatePopup = false
+					}
+				})
+
+				ui.Textf(c, "当前版本 %s → 最新 %s", version.Tag, rel.TagName).
+					FontSize(a.fs(11.5)).TextColor(TextPrimary)
+
+				if summary != "" {
+					ui.Text(c, summary).FontSize(a.fs(11)).TextColor(TextDim).MaxLines(2)
+				}
+
+				ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
+					if ui.PrimaryButton(c.Key("upd-open"), "前往下载").Grow(1).Clicked() {
+						if ui.SafeToOpen(downloadURL) {
+							c.OpenURL(downloadURL)
+						}
+						a.showUpdatePopup = false
+					}
+					if ui.Button(c.Key("upd-ignore"), "忽略此版").Clicked() {
+						a.settings.IgnoredUpdateTag = rel.TagName
+						_ = config.SaveSettings(a.profileDir, a.settings)
+						a.showUpdatePopup = false
+						c.Toast("已忽略版本 " + rel.TagName + " 的启动提醒")
+					}
+					if ui.Button(c.Key("upd-later"), "稍后").Clicked() {
+						a.showUpdatePopup = false
+					}
+				})
+			})
+	})
 }
 
 func (a *App) targetMap() map[int]config.PlanetTarget {

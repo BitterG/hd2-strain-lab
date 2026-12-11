@@ -1,12 +1,16 @@
 package uiapp
 
 import (
+	"encoding/json"
 	"math"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
 	"hd2-strain-lab/internal/config"
+	"hd2-strain-lab/internal/version"
 )
 
 func TestUIViewSelectPlanetAndDispatch(t *testing.T) {
@@ -1326,6 +1330,138 @@ func TestUIExtendedTemporaryStratagemsAndGlobalDispatch(t *testing.T) {
 	}
 	if !slices.Equal(loaded.GlobalEffects, []int{9003}) {
 		t.Fatalf("expected persisted GlobalEffects [9003], got %+v", loaded)
+	}
+}
+
+func TestUIVersionBadgeAndNonBlockingUpdatePopup(t *testing.T) {
+	prof := t.TempDir()
+	t.Setenv("HD2_STRAIN_LAB_PROFILE", prof)
+
+	app, err := NewApp()
+	if err != nil {
+		t.Fatalf("NewApp failed: %v", err)
+	}
+	defer app.stopProxy()
+
+	tt := ui.NewTester(app.View, 1380, 900)
+	if !tt.HasText(version.Tag) {
+		t.Fatalf("expected version badge %s in header, texts=%v", version.Tag, tt.Texts())
+	}
+
+	releaseURL := "https://github.com/BitterG/hd2-strain-lab/releases/tag/v1.7.0"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(version.ReleaseInfo{
+			TagName: "v1.7.0",
+			Name:    "HD2 Strain Lab v1.7.0",
+			Body:    "- **新增功能 A**：测试摘要\n- 优化功能 B",
+			HTMLURL: releaseURL,
+		})
+	}))
+	defer srv.Close()
+
+	// 1. Simulate startup update check finding v1.7.0
+	app.checkUpdateSyncForTest(srv.URL, false)
+	tt.Frame()
+	if !app.showUpdatePopup {
+		t.Fatalf("expected update popup open after finding newer release")
+	}
+	if !tt.HasText("发现新版本 v1.7.0") || !tt.HasText("⬆ 新版 v1.7.0") {
+		t.Fatalf("expected update popup & header pill visible, texts=%v", tt.Texts())
+	}
+
+	// 2. While update popup is open, normal planet selection, effect toggle, and dispatch MUST remain unblocked
+	if err := tt.Click("克伦达斯II"); err != nil {
+		t.Fatalf("clicking planet while update popup open failed: %v", err)
+	}
+	effs := app.filteredEffects()
+	if len(effs) == 0 {
+		t.Fatalf("expected non-empty filtered effects")
+	}
+	if err := tt.Click(effs[0].Name); err != nil {
+		t.Fatalf("toggling effect while update popup open failed: %v", err)
+	}
+	if err := tt.Click("保存并下发到代理"); err != nil {
+		t.Fatalf("dispatching while update popup open failed: %v", err)
+	}
+	if len(app.plan.Targets) != 1 || app.plan.Targets[0].Planet != 1 || !slices.Contains(app.plan.Targets[0].Effects, effs[0].ID) {
+		t.Fatalf("expected planet #1 saved with effect %d while popup open, got %+v", effs[0].ID, app.plan.Targets)
+	}
+	if !app.showUpdatePopup {
+		t.Fatalf("expected non-blocking update popup to remain visible until explicitly dismissed")
+	}
+
+	// 3. "稍后" hides popup while keeping header update pill; clicking pill reopens popup
+	if err := tt.Click("稍后"); err != nil {
+		t.Fatalf("click 稍后 failed: %v", err)
+	}
+	if app.showUpdatePopup || tt.HasText("发现新版本 v1.7.0") {
+		t.Fatalf("expected popup hidden after clicking 稍后")
+	}
+	if !tt.HasText("⬆ 新版 v1.7.0") {
+		t.Fatalf("expected header update pill to remain visible after 稍后")
+	}
+	if err := tt.Click("⬆ 新版 v1.7.0"); err != nil {
+		t.Fatalf("click header update pill failed: %v", err)
+	}
+	if !app.showUpdatePopup || !tt.HasText("发现新版本 v1.7.0") {
+		t.Fatalf("expected popup reopened after clicking header update pill")
+	}
+
+	// 4. "前往下载" opens sanitized GitHub release URL and closes popup
+	if err := tt.Click("前往下载"); err != nil {
+		t.Fatalf("click 前往下载 failed: %v", err)
+	}
+	if !slices.Contains(tt.OpenedURLs(), releaseURL) {
+		t.Fatalf("expected OpenedURLs to contain %q, got %v", releaseURL, tt.OpenedURLs())
+	}
+	if app.showUpdatePopup {
+		t.Fatalf("expected popup closed after 前往下载")
+	}
+
+	// 5. Reopen and click "忽略此版" -> persists IgnoredUpdateTag and suppresses next startup check
+	if err := tt.Click("⬆ 新版 v1.7.0"); err != nil {
+		t.Fatalf("reopen popup failed: %v", err)
+	}
+	if err := tt.Click("忽略此版"); err != nil {
+		t.Fatalf("click 忽略此版 failed: %v", err)
+	}
+	if app.showUpdatePopup {
+		t.Fatalf("expected popup closed after 忽略此版")
+	}
+	loaded, err := config.LoadSettings(prof)
+	if err != nil {
+		t.Fatalf("LoadSettings failed: %v", err)
+	}
+	if loaded.IgnoredUpdateTag != "v1.7.0" {
+		t.Fatalf("expected persisted IgnoredUpdateTag=v1.7.0, got %q", loaded.IgnoredUpdateTag)
+	}
+
+	// Startup check respects IgnoredUpdateTag
+	app.checkUpdateSyncForTest(srv.URL, false)
+	tt.Frame()
+	if app.showUpdatePopup {
+		t.Fatalf("expected startup check to stay suppressed for ignored tag v1.7.0")
+	}
+	// Manual check still reopens popup
+	app.checkUpdateSyncForTest(srv.URL, true)
+	tt.Frame()
+	if !app.showUpdatePopup {
+		t.Fatalf("expected manual check to reopen popup even for ignored tag")
+	}
+	if err := tt.Click("✕"); err != nil {
+		t.Fatalf("click ✕ close button failed: %v", err)
+	}
+	if app.showUpdatePopup {
+		t.Fatalf("expected popup closed after clicking ✕")
+	}
+
+	// 6. Proxy tab shows version info and manual check controls
+	if err := tt.Click("代理下发与连接"); err != nil {
+		t.Fatalf("switch to proxy tab failed: %v", err)
+	}
+	if !tt.HasText("软件版本: "+version.Tag+" · 发现新版 v1.7.0") || !tt.HasText("检查更新") || !tt.HasText("GitHub Releases") {
+		t.Fatalf("expected version & update buttons in proxy tab, texts=%v", tt.Texts())
 	}
 }
 

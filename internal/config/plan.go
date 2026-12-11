@@ -119,6 +119,7 @@ type Settings struct {
 	LeftSidebarWidth  float64           `json:"left_sidebar_width,omitempty"`
 	RightSidebarWidth float64           `json:"right_sidebar_width,omitempty"`
 	PanelSides        map[string]string `json:"panel_sides,omitempty"`
+	IgnoredUpdateTag  string            `json:"ignored_update_tag,omitempty"`
 }
 
 // NormalizeStatusPollSeconds clamps StatusPollSeconds to [MinStatusPollSeconds, MaxStatusPollSeconds], defaulting <= 0 to DefaultStatusPollSeconds.
