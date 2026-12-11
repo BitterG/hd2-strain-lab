@@ -342,6 +342,9 @@ func (a *App) buildVariantTab(c *ui.Context) {
 			ui.Text(c, "未选中星球").FontSize(a.fs(13)).Bold().TextColor(HD2Gold)
 			ui.Text(c, "在左侧「星球导航」或中央星图上单击星球即可开始编辑变种与战役配置；按住 Ctrl 单击可多选并批量下发。").FontSize(a.fs(11.5)).TextColor(TextDim)
 		})
+		if len(a.plan.GlobalEffects) > 0 {
+			a.buildCustomGlobalEffectsCard(c)
+		}
 		if len(a.galaxy.GlobalEffects) > 0 || len(a.plan.DisabledGlobalEffects) > 0 {
 			a.buildGlobalEffectsCard(c)
 		}
@@ -355,6 +358,9 @@ func (a *App) buildVariantTab(c *ui.Context) {
 	a.buildSelectedSummaryCard(c)
 	ui.Scroll(c.Key("variant-detail-scroll")).Grow(1).FillWidth().KeepScrollbars(true).Children(func() {
 		ui.Column(c).FillWidth().Gap(10).Children(func() {
+			if len(a.plan.GlobalEffects) > 0 {
+				a.buildCustomGlobalEffectsCard(c)
+			}
 			a.buildEffectsInspectorCard(c)
 			a.buildCampaignConfigCard(c)
 			a.buildPlanetRegionsCard(c)
@@ -482,6 +488,39 @@ func (a *App) buildSelectedSummaryCard(c *ui.Context) {
 						c.Toast("移除失败: " + err.Error())
 					} else {
 						c.Toast("已移除选中星球的变种方案")
+					}
+				}
+			}
+		})
+	})
+}
+
+func (a *App) buildCustomGlobalEffectsCard(c *ui.Context) {
+	ui.Column(c).Shrink(0).Padding(10).Gap(6).Radius(8).Background(BgCard).Border(1, CyanActive.Alpha(0.55)).Children(func() {
+		ui.Row(c).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
+			ui.Textf(c, "全星系配发效果 / 临时战备 (%d)", len(a.plan.GlobalEffects)).FontSize(a.fs(12.5)).Bold().TextColor(CyanBright)
+			if ui.Button(c.Key("clr-cust-glb"), "清空全星系配发").Clicked() {
+				if err := a.clearCustomGlobalEffects(); err != nil {
+					c.Toast(err.Error())
+				} else {
+					c.Toast("已清空全星系配发效果并下发到代理")
+				}
+			}
+		})
+		ui.Text(c, "以下战备/效果将同步配发至全银河所有星球（无需逐星配置，点击 × 移除；扩展战备 #9xxx 需开着代理启动一次游戏完成注册）。").FontSize(a.fs(10.5)).TextColor(TextDim)
+		ui.Row(c).Wrap().Gap(4).Children(func() {
+			for _, eid := range a.plan.GlobalEffects {
+				chip := ui.Row(c.Key(fmt.Sprintf("cglb-%d", eid))).Padding(3, 7).Gap(5).AlignItems(ui.Center).
+					Radius(999).Background(CyanActive.Alpha(0.16)).Border(1, CyanActive.Alpha(0.75)).Cursor(ui.CursorPointer)
+				chip.Children(func() {
+					ui.Textf(c, "%s #%d", a.effectDisplayName(eid), eid).FontSize(a.fs(10.5)).TextColor(CyanBright)
+					ui.Text(c, "×").FontSize(a.fs(11)).Bold().TextColor(TextPrimary)
+				})
+				if chip.Clicked() {
+					if err := a.toggleCustomGlobalEffect(eid); err != nil {
+						c.Toast(err.Error())
+					} else {
+						c.Toast("已更新全星系配发并下发到代理")
 					}
 				}
 			}
@@ -1068,25 +1107,83 @@ func (a *App) buildCampaignConfigCard(c *ui.Context) {
 
 func (a *App) buildEffectPickerCard(c *ui.Context, winW float32) {
 	// Effect Catalog Picker (draggable between left and right sidebars)
-	picker := ui.Column(c.Key("eff-picker-card")).Grow(1).FillWidth().MinHeight(160).Clip().Padding(8).Gap(6).Radius(8).Background(BgCard).Border(1, BorderSub)
+	picker := ui.Column(c.Key("eff-picker-card")).Grow(1).FillWidth().MinHeight(160).Clip().Padding(8).Gap(5).Radius(8).Background(BgCard).Border(1, BorderSub)
 	picker.Children(func() {
 		ui.Row(c).Shrink(0).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
 			hdrText := "⋮⋮ 星系效果与变种（请先选中星球）"
-			if len(a.selectedIDs) > 0 {
+			if a.globalEffectMode {
+				hdrText = fmt.Sprintf("⋮⋮ 全星系配发模式 (%d 已选)", len(a.plan.GlobalEffects))
+			} else if len(a.selectedIDs) > 0 {
 				hdrText = fmt.Sprintf("⋮⋮ 星系效果与变种 (%d 已选)", len(a.draft.Effects))
 			}
 			hdr := ui.Row(c.Key("drag-eff-hdr")).Grow(1).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, hdrText).FontSize(a.fs(12.5)).Bold().TextColor(HD2Gold)
+				col := HD2Gold
+				if a.globalEffectMode {
+					col = CyanBright
+				}
+				ui.Text(c, hdrText).FontSize(a.fs(12.5)).Bold().TextColor(col)
 			})
 			a.attachPanelDrag(hdr, PanelEffectPicker, winW)
-			if len(a.selectedIDs) > 0 && len(a.draft.Effects) > 0 {
+			if a.globalEffectMode {
+				if len(a.plan.GlobalEffects) > 0 {
+					if ui.Button(c.Key("clr-eff-glb"), "清空全星系").Clicked() {
+						if err := a.clearCustomGlobalEffects(); err != nil {
+							c.Toast(err.Error())
+						} else {
+							c.Toast("已清空全星系配发")
+						}
+					}
+				}
+			} else if len(a.selectedIDs) > 0 && len(a.draft.Effects) > 0 {
 				if ui.Button(c.Key("clr-eff"), "清空效果").Clicked() {
 					a.draft.Effects = nil
 				}
 			}
 		})
 
-		ui.SearchField(c.Key("eff-search"), &a.effectQuery).Placeholder("搜索效果中文 / 英文 / ID").FillWidth().Shrink(0)
+		// Compact scope selector: per-planet vs galaxy-wide dispatch
+		ui.Row(c).Shrink(0).AlignItems(ui.Center).Gap(4).Children(func() {
+			ui.Text(c, "作用:").FontSize(a.fs(10)).TextColor(TextMute)
+			planetChip := ui.Box(c.Key("scope-planet")).Padding(2, 6).Radius(999).Cursor(ui.CursorPointer)
+			if !a.globalEffectMode {
+				planetChip.Background(HD2GoldDim).Border(1, HD2Gold)
+			} else {
+				planetChip.Background(BgMid).Border(1, BorderSub)
+			}
+			planetChip.Children(func() {
+				col := TextDim
+				if !a.globalEffectMode {
+					col = HD2Gold
+				}
+				ui.Text(c, "当前星球").FontSize(a.fs(10)).TextColor(col)
+			})
+			if planetChip.Clicked() {
+				a.globalEffectMode = false
+			}
+
+			glbLabel := "全星系配发"
+			if len(a.plan.GlobalEffects) > 0 {
+				glbLabel = fmt.Sprintf("全星系配发 (%d)", len(a.plan.GlobalEffects))
+			}
+			glbChip := ui.Box(c.Key("scope-global")).Padding(2, 6).Radius(999).Cursor(ui.CursorPointer)
+			if a.globalEffectMode {
+				glbChip.Background(CyanActive.Alpha(0.18)).Border(1, CyanActive)
+			} else {
+				glbChip.Background(BgMid).Border(1, BorderSub)
+			}
+			glbChip.Children(func() {
+				col := TextDim
+				if a.globalEffectMode {
+					col = CyanBright
+				}
+				ui.Text(c, glbLabel).FontSize(a.fs(10)).TextColor(col)
+			})
+			if glbChip.Clicked() {
+				a.globalEffectMode = true
+			}
+		})
+
+		ui.SearchField(c.Key("eff-search"), &a.effectQuery).Placeholder("搜索效果中文 / 英文 / 指令 / ID").FillWidth().Shrink(0)
 
 		// Group filter chips
 		ui.Row(c).Shrink(0).Wrap().Gap(4).Children(func() {
@@ -1111,9 +1208,48 @@ func (a *App) buildEffectPickerCard(c *ui.Context, winW float32) {
 			}
 		})
 
+		if a.effectGroup == "临时配发战备" {
+			subFilters := []struct {
+				id    int
+				label string
+			}{
+				{0, "全部战备"},
+				{1, "秃鹫系列"},
+				{2, "扩展常规"},
+				{3, "官方原版"},
+				{4, "任务专属"},
+			}
+			ui.Row(c).Shrink(0).Wrap().Gap(4).Children(func() {
+				for _, sf := range subFilters {
+					active := a.stratagemSubFilter == sf.id
+					chip := ui.Box(c.Key(fmt.Sprintf("ssf-%d", sf.id))).Padding(1, 6).Radius(999).Cursor(ui.CursorPointer)
+					if active {
+						chip.Background(CyanActive.Alpha(0.18)).Border(1, CyanActive)
+					} else {
+						chip.Background(BgMid).Border(1, BorderSub)
+					}
+					chip.Children(func() {
+						col := TextDim
+						if active {
+							col = CyanBright
+						}
+						ui.Text(c, sf.label).FontSize(a.fs(10)).TextColor(col)
+					})
+					if chip.Clicked() {
+						a.stratagemSubFilter = sf.id
+					}
+				}
+			})
+			ui.Text(c, "单局建议同时配发 ≤6 项临时战备；扩展战备 (#9xxx) 需开着代理启动一次游戏完成注册，之后局间可 15 秒热切换。").FontSize(a.fs(9.5)).TextColor(TextMute)
+		}
+
 		effList := a.filteredEffects()
-		selEff := make(map[int]bool, len(a.draft.Effects))
-		if len(a.selectedIDs) > 0 {
+		selEff := make(map[int]bool)
+		if a.globalEffectMode {
+			for _, eid := range a.plan.GlobalEffects {
+				selEff[eid] = true
+			}
+		} else if len(a.selectedIDs) > 0 {
 			for _, eid := range a.draft.Effects {
 				selEff[eid] = true
 			}
@@ -1143,6 +1279,12 @@ func (a *App) buildEffectPickerCard(c *ui.Context, winW float32) {
 					ui.Column(row.Context).Grow(1).Gap(1).Children(func() {
 						ui.Text(row.Context, eff.Name).FontSize(a.fs(11.5)).TextColor(TextPrimary)
 						meta := fmt.Sprintf("#%d", eff.ID)
+						if eff.Synthetic {
+							meta += " [扩展]"
+						}
+						if eff.CallInCode != "" {
+							meta += " · " + eff.CallInCode
+						}
 						if eff.GroupLabel != "" {
 							meta += " · " + eff.GroupLabel
 						}
@@ -1153,8 +1295,14 @@ func (a *App) buildEffectPickerCard(c *ui.Context, winW float32) {
 					})
 				})
 				if r.Clicked() {
-					if len(a.selectedIDs) == 0 {
-						c.Toast("请先在「星球导航」或星图选中一颗星球")
+					if a.globalEffectMode {
+						if err := a.toggleCustomGlobalEffect(eff.ID); err != nil {
+							c.Toast(err.Error())
+						} else {
+							c.Toast("已更新全星系配发并下发到代理")
+						}
+					} else if len(a.selectedIDs) == 0 {
+						c.Toast("请先在「星球导航」或星图选中一颗星球，或切换到「全星系配发」")
 					} else {
 						a.toggleDraftEffect(eff.ID)
 					}
@@ -1166,6 +1314,9 @@ func (a *App) buildEffectPickerCard(c *ui.Context, winW float32) {
 func (a *App) buildVariantFooter(c *ui.Context) {
 	// Compact footer showing total configured planets and global overrides
 	summary := fmt.Sprintf("总方案: %d 颗星球", len(a.plan.Targets))
+	if n := len(a.plan.GlobalEffects); n > 0 {
+		summary += fmt.Sprintf(" · 全星系配发 %d", n)
+	}
 	if n := len(a.plan.DisabledGlobalEffects); n > 0 {
 		summary += fmt.Sprintf(" · 全局取消 %d", n)
 	}
@@ -1173,6 +1324,7 @@ func (a *App) buildVariantFooter(c *ui.Context) {
 		summary += fmt.Sprintf(" · 数值覆盖 %d", n)
 	}
 	hasAnyConfigured := len(a.plan.Targets) > 0 ||
+		len(a.plan.GlobalEffects) > 0 ||
 		len(a.plan.DisabledGlobalEffects) > 0 ||
 		len(a.plan.EffectValueOverrides) > 0
 
@@ -1318,9 +1470,23 @@ func (a *App) buildProxyTab(c *ui.Context) {
 						ui.Textf(c, "本地缓存命中: %d", st.StatusCacheHits).FontSize(a.fs(11)).TextColor(GreenOK)
 					}
 					ui.Textf(c, "改写下发: %d", st.Rewrites).FontSize(a.fs(11)).TextColor(CyanActive)
-					ui.Textf(c, "数值改写: %d", st.EffectsRewrites).FontSize(a.fs(11)).TextColor(HD2Gold)
+					ui.Textf(c, "目录改写: %d", st.EffectsRewrites).FontSize(a.fs(11)).TextColor(HD2Gold)
+					if st.ProgItemsRewrites > 0 {
+						ui.Textf(c, "物品表注册: %d", st.ProgItemsRewrites).FontSize(a.fs(11)).TextColor(CyanBright)
+					}
 					ui.Textf(c, "目录数: %d", st.CatalogCount).FontSize(a.fs(11)).TextColor(TextDim)
 					if st.Running {
+						if !a.settings.DisableExtendedStratagems {
+							if st.ItemsCatalogReady && st.EffectsCatalogReady {
+								ui.Box(c).Padding(2, 7).Radius(999).Background(CyanActive.Alpha(0.16)).Border(1, CyanActive.Alpha(0.70)).Children(func() {
+									ui.Text(c, "全战备扩展表已就绪").FontSize(a.fs(10)).Bold().TextColor(CyanBright)
+								})
+							} else if a.hasSyntheticStratagemInPlan() {
+								ui.Box(c).Padding(2, 7).Radius(999).Background(HD2GoldDim).Border(1, HD2Gold.Alpha(0.65)).Children(func() {
+									ui.Text(c, "待启动/重启游戏注册扩展战备表").FontSize(a.fs(10)).Bold().TextColor(HD2Gold)
+								})
+							}
+						}
 						currentDigest := a.plan.Digest()
 						if st.StatusHits > 0 && st.AppliedPlanDigest == currentDigest {
 							ui.Box(c).Padding(2, 7).Radius(999).Background(GreenOK.Alpha(0.16)).Border(1, GreenOK.Alpha(0.65)).Children(func() {
@@ -1511,6 +1677,11 @@ func (a *App) buildProxyTab(c *ui.Context) {
 					if ui.TextInput(c.Key("in-up"), &a.settings.UpstreamProxyURL).Placeholder("例如 http://127.0.0.1:7890").FillWidth().Changed() {
 						changed = true
 					}
+				}
+				enableExtStrat := !a.settings.DisableExtendedStratagems
+				if ui.Checkbox(c.Key("chk-ext-strat"), &enableExtStrat, "启用全战备临时配发扩展目录（登录时自动注册，含秃鹫等全部战备）").Changed() {
+					a.settings.DisableExtendedStratagems = !enableExtStrat
+					changed = true
 				}
 				if ui.Checkbox(c.Key("chk-all-eff"), &a.settings.AllowAllEffects, "允许下发未出现在当前目录的效果（离线/实验模式）").Changed() {
 					changed = true

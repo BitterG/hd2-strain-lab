@@ -1,0 +1,1999 @@
+{
+  "source": "HD2 Build 26926980/27243501 generated_stratagem_settings + live Progression/items (100 extended temporary stratagems #9001..#9100)",
+  "stratagems": [
+    {
+      "effectId": 9001,
+      "itemId": 1595311067,
+      "mixId": 1595311067,
+      "name": "临时配发：“秃鹫”追踪导弹打击",
+      "englishName": "Temporary stratagem: Buzzard Pursuit Missile Strike",
+      "internalName": "BOMBER. CARPET (WASP)",
+      "code": "↑←↓→←↓",
+      "category": "buzzard",
+      "description": "呼叫“秃鹫”重型轰炸机发射自动追踪导弹群打击目标区域。携带任意秃鹫打击时自动附带重新武装指令。",
+      "aliases": [
+        "“秃鹫”追踪导弹打击",
+        "Buzzard Pursuit Missile Strike",
+        "BOMBER. CARPET (WASP)",
+        "BUZZARD PURSUIT MISSILE STRIKE",
+        "↑←↓→←↓",
+        "0x5F1683DB",
+        "1595311067",
+        "扩展战备",
+        "合成战备",
+        "秃鹫"
+      ]
+    },
+    {
+      "effectId": 9002,
+      "itemId": 4057060964,
+      "mixId": 4057060964,
+      "name": "临时配发：“秃鹫”重火力扫射",
+      "englishName": "Temporary stratagem: Buzzard Heavy Strafing Run",
+      "internalName": "BOMBER. GUNPODS",
+      "code": "↑←↓↓←→",
+      "category": "buzzard",
+      "description": "呼叫“秃鹫”重型轰炸机低空高速掠过，使用重型机炮对路径目标进行高穿甲火力扫射。",
+      "aliases": [
+        "“秃鹫”重火力扫射",
+        "Buzzard Heavy Strafing Run",
+        "BOMBER. GUNPODS",
+        "BUZZARD HEAVY STRAFING RUN",
+        "↑←↓↓←→",
+        "0xF1D1D664",
+        "4057060964",
+        "扩展战备",
+        "合成战备",
+        "秃鹫"
+      ]
+    },
+    {
+      "effectId": 9003,
+      "itemId": 2428534546,
+      "mixId": 2428534546,
+      "name": "临时配发：“秃鹫”迷你核打击",
+      "englishName": "Temporary stratagem: Buzzard Mini-Nuke Strike",
+      "internalName": "BOMBER. NUKE",
+      "code": "↑←↓↓↑↑",
+      "category": "buzzard",
+      "description": "呼叫“秃鹫”重型轰炸机向目标点投下一枚迷你核弹，造成大范围毁灭性爆炸。",
+      "aliases": [
+        "“秃鹫”迷你核打击",
+        "Buzzard Mini-Nuke Strike",
+        "BOMBER. NUKE",
+        "BUZZARD MINI-NUKE STRIKE",
+        "↑←↓↓↑↑",
+        "0x90C07F12",
+        "2428534546",
+        "扩展战备",
+        "合成战备",
+        "秃鹫"
+      ]
+    },
+    {
+      "effectId": 9004,
+      "itemId": 4092289539,
+      "mixId": 4092289539,
+      "name": "临时配发：“秃鹫”200KG轰炸",
+      "englishName": "Temporary stratagem: Buzzard 200kg Bombing Run",
+      "internalName": "BOMBER. CARPET (BOMB)",
+      "code": "↑←→→↑↓",
+      "category": "buzzard",
+      "description": "呼叫“秃鹫”重型轰炸机沿目标方向投放多枚 200 千克高爆炸弹进行地毯式轰炸。",
+      "aliases": [
+        "“秃鹫”200KG轰炸",
+        "Buzzard 200kg Bombing Run",
+        "BOMBER. CARPET (BOMB)",
+        "BUZZARD 200KG BOMBING RUN",
+        "↑←→→↑↓",
+        "0xF3EB6203",
+        "4092289539",
+        "扩展战备",
+        "合成战备",
+        "秃鹫"
+      ]
+    },
+    {
+      "effectId": 9005,
+      "itemId": 843717858,
+      "mixId": 843717858,
+      "name": "临时配发：“秃鹫”凝固汽油弹火力网",
+      "englishName": "Temporary stratagem: Buzzard Napalm Barrage",
+      "internalName": "BOMBER. CARPET (NAPALM)",
+      "code": "↑←←→↓↓",
+      "category": "buzzard",
+      "description": "呼叫“秃鹫”重型轰炸机投放凝固汽油弹，在广域地表制造持久高热火海。",
+      "aliases": [
+        "“秃鹫”凝固汽油弹火力网",
+        "Buzzard Napalm Barrage",
+        "BOMBER. CARPET (NAPALM)",
+        "BUZZARD NAPALM BARRAGE",
+        "↑←←→↓↓",
+        "0x324A1CE2",
+        "843717858",
+        "扩展战备",
+        "合成战备",
+        "秃鹫"
+      ]
+    },
+    {
+      "effectId": 9006,
+      "itemId": 363224733,
+      "mixId": 363224733,
+      "name": "临时配发：“秃鹫”500KG地毯式轰炸（未命名实验）",
+      "englishName": "Temporary stratagem: Buzzard 500kg Carpet Bomb (Unnamed)",
+      "internalName": "BOMBER. CARPET (500)",
+      "code": "↑←↓→←→",
+      "category": "buzzard",
+      "description": "未命名实验条目：实弹与爆炸已实装，但官方未写文本标题，局内战备栏标题可能为空白。",
+      "aliases": [
+        "“秃鹫”500KG地毯式轰炸（未命名实验）",
+        "Buzzard 500kg Carpet Bomb (Unnamed)",
+        "BOMBER. CARPET (500)",
+        "↑←↓→←→",
+        "0x15A65E9D",
+        "363224733",
+        "扩展战备",
+        "合成战备",
+        "秃鹫"
+      ]
+    },
+    {
+      "effectId": 9007,
+      "itemId": 1790243961,
+      "mixId": 1790243961,
+      "name": "临时配发：“秃鹫”烟雾轰炸（未命名实验）",
+      "englishName": "Temporary stratagem: Buzzard Smoke Carpet (Unnamed)",
+      "internalName": "BOMBER. CARPET (SMOKE)",
+      "category": "buzzard",
+      "description": "未命名实验条目：可投下大范围烟幕遮蔽视野，但官方未写文本标题，局内标题可能为空白。",
+      "aliases": [
+        "“秃鹫”烟雾轰炸（未命名实验）",
+        "Buzzard Smoke Carpet (Unnamed)",
+        "BOMBER. CARPET (SMOKE)",
+        "0x6AB4F479",
+        "1790243961",
+        "扩展战备",
+        "合成战备",
+        "秃鹫"
+      ]
+    },
+    {
+      "effectId": 9008,
+      "itemId": 3281702796,
+      "mixId": 3281702796,
+      "name": "临时配发：“秃鹫”毒气轰炸（未命名实验）",
+      "englishName": "Temporary stratagem: Buzzard Gas Carpet (Unnamed)",
+      "internalName": "BOMBER. CARPET (GAS)",
+      "category": "buzzard",
+      "description": "未命名实验条目：可投下大范围腐蚀性毒气云，但官方未写文本标题，局内标题可能为空白。",
+      "aliases": [
+        "“秃鹫”毒气轰炸（未命名实验）",
+        "Buzzard Gas Carpet (Unnamed)",
+        "BOMBER. CARPET (GAS)",
+        "0xC39ACF8C",
+        "3281702796",
+        "扩展战备",
+        "合成战备",
+        "秃鹫"
+      ]
+    },
+    {
+      "effectId": 9009,
+      "itemId": 762584056,
+      "mixId": 3106925116,
+      "name": "临时配发：反坦克炮台",
+      "englishName": "Temporary stratagem: Anti-Tank Emplacement",
+      "internalName": "EMPLACEMENTS. ANTI TANK EMPLACEMENT",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=3106925116）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "反坦克炮台",
+        "Anti-Tank Emplacement",
+        "EMPLACEMENTS. ANTI TANK EMPLACEMENT",
+        "E/AT-12 Anti-Tank Emplacement",
+        "0x2D741BF8",
+        "762584056",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9010,
+      "itemId": 3082503125,
+      "mixId": 1160644752,
+      "name": "临时配发：尖峰",
+      "englishName": "Temporary stratagem: Apex",
+      "internalName": "TEAM WEAPONS. SNIPER RIFLE DUO (APEX)",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=1160644752）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "尖峰",
+        "Apex",
+        "TEAM WEAPONS. SNIPER RIFLE DUO (APEX)",
+        "0xB7BB43D5",
+        "3082503125",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9011,
+      "itemId": 992079466,
+      "mixId": 2138935687,
+      "name": "临时配发：电弧发射器",
+      "englishName": "Temporary stratagem: Arc Thrower",
+      "internalName": "TEAM WEAPONS. ARC THROWER",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=2138935687）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "电弧发射器",
+        "Arc Thrower",
+        "TEAM WEAPONS. ARC THROWER",
+        "ARC-3 Arc Thrower",
+        "0x3B21EE6A",
+        "992079466",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9012,
+      "itemId": 854563507,
+      "mixId": 2616066963,
+      "name": "临时配发：自动哨戒炮",
+      "englishName": "Temporary stratagem: Autocannon Sentry",
+      "internalName": "SENTRYS. AUTOCANNON",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=2616066963）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "自动哨戒炮",
+        "Autocannon Sentry",
+        "SENTRYS. AUTOCANNON",
+        "A/AC-8 Autocannon Sentry",
+        "0x32EF9AB3",
+        "854563507",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9013,
+      "itemId": 3353508219,
+      "mixId": 2369837022,
+      "name": "临时配发：防弹护盾背包",
+      "englishName": "Temporary stratagem: Ballistic Shield Backpack",
+      "internalName": "BACKPACK. BALLISTIC SHIELD BACKPACK",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=2369837022）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "防弹护盾背包",
+        "Ballistic Shield Backpack",
+        "BACKPACK. BALLISTIC SHIELD BACKPACK",
+        "SH-20 Ballistic Shield Backpack",
+        "0xC7E2797B",
+        "3353508219",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9014,
+      "itemId": 2002187052,
+      "mixId": 2437239365,
+      "name": "临时配发：堡垒Mk XVI",
+      "englishName": "Temporary stratagem: Bastion Mk XVI",
+      "internalName": "VEHICLES. BASTION(tank)",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=2437239365）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "堡垒Mk XVI",
+        "Bastion Mk XVI",
+        "VEHICLES. BASTION(tank)",
+        "TD-220 Bastion MK XVI",
+        "0x7756F32C",
+        "2002187052",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9015,
+      "itemId": 512147393,
+      "mixId": 316296057,
+      "name": "临时配发：弹链式榴弹发射器",
+      "englishName": "Temporary stratagem: Belt-Fed Grenade Launcher",
+      "internalName": "TEAM WEAPONS. BELT FED GRENADE LAUNCHER",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=316296057）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "弹链式榴弹发射器",
+        "Belt-Fed Grenade Launcher",
+        "TEAM WEAPONS. BELT FED GRENADE LAUNCHER",
+        "GL-28 Belt-Fed Grenade Launcher",
+        "0x1E86BFC1",
+        "512147393",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9016,
+      "itemId": 2028427002,
+      "mixId": 2587822579,
+      "name": "临时配发：BOM-30 石焚器",
+      "englishName": "Temporary stratagem: BOM-30 Stone Burner",
+      "internalName": "CARRYABLE BOMB STING",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=2587822579）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "BOM-30 石焚器",
+        "BOM-30 Stone Burner",
+        "CARRYABLE BOMB STING",
+        "STONE BURNER",
+        "↓→↑↓↓",
+        "0x78E756FA",
+        "2028427002",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9017,
+      "itemId": 563851843,
+      "mixId": 841332828,
+      "name": "临时配发：“突破”外骨骼装甲",
+      "englishName": "Temporary stratagem: Breakthrough Exosuit",
+      "internalName": "VEHICLES. COMBAT WALKER BREACHER",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=841332828）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "“突破”外骨骼装甲",
+        "Breakthrough Exosuit",
+        "VEHICLES. COMBAT WALKER BREACHER",
+        "EXO-55 Breakthrough Exosuit",
+        "0x219BB243",
+        "563851843",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9018,
+      "itemId": 3288352984,
+      "mixId": 4001788629,
+      "name": "临时配发：子弹风暴",
+      "englishName": "Temporary stratagem: Bullet Storm",
+      "internalName": "TEAM WEAPONS. EXPENDABLE MACHINEGUN",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=4001788629）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "子弹风暴",
+        "Bullet Storm",
+        "TEAM WEAPONS. EXPENDABLE MACHINEGUN",
+        "MGX-42 Bullet Storm",
+        "0xC40048D8",
+        "3288352984",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9019,
+      "itemId": 3748434442,
+      "mixId": 3413503378,
+      "name": "临时配发：C4背包",
+      "englishName": "Temporary stratagem: C4 Pack",
+      "internalName": "TEAM WEAPONS. C4",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=3413503378）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "C4背包",
+        "C4 Pack",
+        "TEAM WEAPONS. C4",
+        "B/MD C4 Pack",
+        "0xDF6C920A",
+        "3748434442",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9020,
+      "itemId": 2271469939,
+      "mixId": 2427670661,
+      "name": "临时配发：焚燃者",
+      "englishName": "Temporary stratagem: Cremator",
+      "internalName": "TEAM WEAPONS. HEAVY FLAMETHROWER",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=2427670661）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "焚燃者",
+        "Cremator",
+        "TEAM WEAPONS. HEAVY FLAMETHROWER",
+        "B/FLAM-80 Cremator",
+        "0x8763E173",
+        "2271469939",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9021,
+      "itemId": 3572024208,
+      "mixId": 1214427163,
+      "name": "临时配发：除叶工具",
+      "englishName": "Temporary stratagem: Defoliation Tool",
+      "internalName": "TEAM WEAPONS. CHAINSAW GREATSWORD",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=1214427163）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "除叶工具",
+        "Defoliation Tool",
+        "TEAM WEAPONS. CHAINSAW GREATSWORD",
+        "CQC-9 Defoliation Tool",
+        "0xD4E8C390",
+        "3572024208",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9022,
+      "itemId": 1119259337,
+      "mixId": 1382081790,
+      "name": "临时配发：DI-2 破盾步枪",
+      "englishName": "Temporary stratagem: DI-2 Shield Piercer",
+      "internalName": "TEAM WEAPONS. PIERCER RIFLE STING",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=1382081790）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "DI-2 破盾步枪",
+        "DI-2 Shield Piercer",
+        "TEAM WEAPONS. PIERCER RIFLE STING",
+        "SHIELD PIERCER",
+        "↓↑←→↓↑",
+        "0x42B68AC9",
+        "1119259337",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9023,
+      "itemId": 272480476,
+      "mixId": 1382612374,
+      "name": "临时配发：定向护盾",
+      "englishName": "Temporary stratagem: Directional Shield",
+      "internalName": "BACKPACK. DIRECTIONAL ENERGY SHIELD",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=1382612374）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "定向护盾",
+        "Directional Shield",
+        "BACKPACK. DIRECTIONAL ENERGY SHIELD",
+        "SH-51 Directional Shield",
+        "0x103DB8DC",
+        "272480476",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9024,
+      "itemId": 929878807,
+      "mixId": 2169155633,
+      "name": "临时配发：“飞鹰”额外机枪扫射（未开放）",
+      "englishName": "Temporary stratagem: Eagle Additional Strafing Runs (Unused)",
+      "internalName": "EAGLE. (NOT USED) ADDITIONAL STRAFING RUNS",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=2169155633）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "“飞鹰”额外机枪扫射（未开放）",
+        "Eagle Additional Strafing Runs (Unused)",
+        "EAGLE. (NOT USED) ADDITIONAL STRAFING RUNS",
+        "0x376CD317",
+        "929878807",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9025,
+      "itemId": 3001049275,
+      "mixId": 2773910920,
+      "name": "临时配发：“飞鹰”空对空导弹（未开放）",
+      "englishName": "Temporary stratagem: Eagle Air-to-Air Missiles (Unused)",
+      "internalName": "EAGLE. (NOT USED) AIR-TO-AIR MISSLES",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=2773910920）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "“飞鹰”空对空导弹（未开放）",
+        "Eagle Air-to-Air Missiles (Unused)",
+        "EAGLE. (NOT USED) AIR-TO-AIR MISSLES",
+        "0xB2E060BB",
+        "3001049275",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9026,
+      "itemId": 1238358532,
+      "mixId": 700547364,
+      "name": "临时配发：“飞鹰”空袭",
+      "englishName": "Temporary stratagem: Eagle Airstrike",
+      "internalName": "EAGLE. AIRSTRIKE",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=700547364）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "“飞鹰”空袭",
+        "Eagle Airstrike",
+        "EAGLE. AIRSTRIKE",
+        "0x49CFDA04",
+        "1238358532",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9027,
+      "itemId": 3656370131,
+      "mixId": 1220665708,
+      "name": "临时配发：“飞鹰”集束炸弹",
+      "englishName": "Temporary stratagem: Eagle Cluster Bomb",
+      "internalName": "EAGLE. CLUSTERBOMBS",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=1220665708）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "“飞鹰”集束炸弹",
+        "Eagle Cluster Bomb",
+        "EAGLE. CLUSTERBOMBS",
+        "0xD9EFC7D3",
+        "3656370131",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9028,
+      "itemId": 2808191861,
+      "mixId": 2025422424,
+      "name": "临时配发：“飞鹰”机枪扫射",
+      "englishName": "Temporary stratagem: Eagle Strafing Run",
+      "internalName": "EAGLE. AIR SUPPORT",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=2025422424）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "“飞鹰”机枪扫射",
+        "Eagle Strafing Run",
+        "EAGLE. AIR SUPPORT",
+        "0xA7619B75",
+        "2808191861",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9029,
+      "itemId": 4261593827,
+      "mixId": 2961443701,
+      "name": "临时配发：纪元",
+      "englishName": "Temporary stratagem: Epoch",
+      "internalName": "TEAM WEAPONS. PLASMA BLASTER",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=2961443701）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "纪元",
+        "Epoch",
+        "TEAM WEAPONS. PLASMA BLASTER",
+        "0xFE02C2E3",
+        "4261593827",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9030,
+      "itemId": 1813634375,
+      "mixId": 4189624954,
+      "name": "临时配发：消耗性凝固汽油弹",
+      "englishName": "Temporary stratagem: Expendable Napalm",
+      "internalName": "TEAM WEAPONS. EXPENDABLE NAPALM LAUNCHER",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=4189624954）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "消耗性凝固汽油弹",
+        "Expendable Napalm",
+        "TEAM WEAPONS. EXPENDABLE NAPALM LAUNCHER",
+        "EAT-700 Expendable Napalm",
+        "0x6C19DD47",
+        "1813634375",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9031,
+      "itemId": 474724029,
+      "mixId": 669794144,
+      "name": "临时配发：火焰喷射哨戒炮",
+      "englishName": "Temporary stratagem: Flame Sentry",
+      "internalName": "SENTRYS. FLAMETHROWER",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=669794144）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "火焰喷射哨戒炮",
+        "Flame Sentry",
+        "SENTRYS. FLAMETHROWER",
+        "A/FLAM-40 Flame Sentry",
+        "0x1C4BB6BD",
+        "474724029",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9032,
+      "itemId": 3343676429,
+      "mixId": 1159284196,
+      "name": "临时配发：榴弹发射器",
+      "englishName": "Temporary stratagem: Grenade Launcher",
+      "internalName": "TEAM WEAPONS. GRENADE LAUNCHER",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=1159284196）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "榴弹发射器",
+        "Grenade Launcher",
+        "TEAM WEAPONS. GRENADE LAUNCHER",
+        "0xC74C740D",
+        "3343676429",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9033,
+      "itemId": 485866824,
+      "mixId": 3791047893,
+      "name": "临时配发：“护卫犬”",
+      "englishName": "Temporary stratagem: Guard Dog",
+      "internalName": "BACKPACK. GUARD DOG (Drone)",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=3791047893）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "“护卫犬”",
+        "Guard Dog",
+        "BACKPACK. GUARD DOG (Drone)",
+        "AX/AR-23 Guard Dog",
+        "0x1CF5BD48",
+        "485866824",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9034,
+      "itemId": 1125307795,
+      "mixId": 4252990341,
+      "name": "临时配发：热狗",
+      "englishName": "Temporary stratagem: Hot Dog",
+      "internalName": "BACKPACK. GUARD DOG FLAMETHROWER (Drone)",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=4252990341）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "热狗",
+        "Hot Dog",
+        "BACKPACK. GUARD DOG FLAMETHROWER (Drone)",
+        "AX/FLAM-75 Hot Dog",
+        "0x4312D593",
+        "1125307795",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9035,
+      "itemId": 960389145,
+      "mixId": 914471076,
+      "name": "临时配发：激光哨戒炮",
+      "englishName": "Temporary stratagem: Laser Sentry",
+      "internalName": "SENTRIES. LASER CANNON SENTRY",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=914471076）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "激光哨戒炮",
+        "Laser Sentry",
+        "SENTRIES. LASER CANNON SENTRY",
+        "A/LAS-98 Laser Sentry",
+        "0x393E6019",
+        "960389145",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9036,
+      "itemId": 2934950455,
+      "mixId": 4095488231,
+      "name": "临时配发：荡平者",
+      "englishName": "Temporary stratagem: Leveller",
+      "internalName": "TEAM WEAPONS. EXPENDABLE MASSIVE ROCKET LAUNCHER",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=4095488231）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "荡平者",
+        "Leveller",
+        "TEAM WEAPONS. EXPENDABLE MASSIVE ROCKET LAUNCHER",
+        "EAT-411 Leveller",
+        "0xAEEFCA37",
+        "2934950455",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9037,
+      "itemId": 3086305673,
+      "mixId": 1299305542,
+      "name": "临时配发：“伐木者”外骨骼装甲",
+      "englishName": "Temporary stratagem: Lumberer Exosuit",
+      "internalName": "VEHICLES. COMBAT WALKER LUMBERER",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=1299305542）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "“伐木者”外骨骼装甲",
+        "Lumberer Exosuit",
+        "VEHICLES. COMBAT WALKER LUMBERER",
+        "EXO-51 Lumberer Exosuit",
+        "0xB7F54989",
+        "3086305673",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9038,
+      "itemId": 4239785897,
+      "mixId": 1228689284,
+      "name": "临时配发：哨戒机枪",
+      "englishName": "Temporary stratagem: Machine Gun Sentry",
+      "internalName": "SENTRYS. MACHINEGUN",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=1228689284）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "哨戒机枪",
+        "Machine Gun Sentry",
+        "SENTRYS. MACHINEGUN",
+        "A/MG-43 Machine Gun Sentry",
+        "0xFCB5FFA9",
+        "4239785897",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9039,
+      "itemId": 3455841218,
+      "mixId": 3659583399,
+      "name": "临时配发：重装机枪",
+      "englishName": "Temporary stratagem: Maxigun",
+      "internalName": "TEAM WEAPONS. MINIGUN",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=3659583399）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "重装机枪",
+        "Maxigun",
+        "TEAM WEAPONS. MINIGUN",
+        "M-1000 Maxigun",
+        "0xCDFBF3C2",
+        "3455841218",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9040,
+      "itemId": 2229216190,
+      "mixId": 894488513,
+      "name": "临时配发：医疗补给",
+      "englishName": "Temporary stratagem: Medical Supplies",
+      "internalName": "CONSUMABLES. HEALTH PACK RACK",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=894488513）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "医疗补给",
+        "Medical Supplies",
+        "CONSUMABLES. HEALTH PACK RACK",
+        "0x84DF23BE",
+        "2229216190",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9041,
+      "itemId": 774795224,
+      "mixId": 4080785205,
+      "name": "临时配发：热熔枪",
+      "englishName": "Temporary stratagem: Meltagun",
+      "internalName": "TEAM WEAPONS. SHARK ENERGY WEAPON",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=4080785205）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "热熔枪",
+        "Meltagun",
+        "TEAM WEAPONS. SHARK ENERGY WEAPON",
+        "40-K Meltagun",
+        "0x2E2E6FD8",
+        "774795224",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9042,
+      "itemId": 1582497738,
+      "mixId": 461790327,
+      "name": "临时配发：迫击哨戒炮",
+      "englishName": "Temporary stratagem: Mortar Sentry",
+      "internalName": "SENTRYS. MORTAR",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=461790327）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "迫击哨戒炮",
+        "Mortar Sentry",
+        "SENTRYS. MORTAR",
+        "0x5E52FFCA",
+        "1582497738",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9043,
+      "itemId": 4146034362,
+      "mixId": 2938888268,
+      "name": "临时配发：新星",
+      "englishName": "Temporary stratagem: Nova",
+      "internalName": "TEAM WEAPONS. LASER RIFLE ION",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=2938888268）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "新星",
+        "Nova",
+        "TEAM WEAPONS. LASER RIFLE ION",
+        "0xF71F76BA",
+        "4146034362",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9044,
+      "itemId": 1063322614,
+      "mixId": 2928105092,
+      "name": "临时配发：轨道120mm高爆弹火力网",
+      "englishName": "Temporary stratagem: Orbital 120mm HE Barrage",
+      "internalName": "ORBITAL. 120MM HE STRIKE",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=2928105092）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "轨道120mm高爆弹火力网",
+        "Orbital 120mm HE Barrage",
+        "ORBITAL. 120MM HE STRIKE",
+        "0x3F6103F6",
+        "1063322614",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9045,
+      "itemId": 1560416221,
+      "mixId": 2831720448,
+      "name": "临时配发：轨道空爆攻击",
+      "englishName": "Temporary stratagem: Orbital Airburst Strike",
+      "internalName": "ORBITAL. AIRBURST STRIKE",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=2831720448）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "轨道空爆攻击",
+        "Orbital Airburst Strike",
+        "ORBITAL. AIRBURST STRIKE",
+        "0x5D020FDD",
+        "1560416221",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9046,
+      "itemId": 1695682779,
+      "mixId": 1695682779,
+      "name": "临时配发：轨道照明弹",
+      "englishName": "Temporary stratagem: Orbital Illumination Flare",
+      "internalName": "MISSIONS. ORBITAL ILLUMINATION FLARE",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=1695682779）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "轨道照明弹",
+        "Orbital Illumination Flare",
+        "MISSIONS. ORBITAL ILLUMINATION FLARE",
+        "0x651210DB",
+        "1695682779",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9047,
+      "itemId": 3523620028,
+      "mixId": 2391781446,
+      "name": "临时配发：轨道精准攻击",
+      "englishName": "Temporary stratagem: Orbital Precision Strike",
+      "internalName": "ORBITAL. PRECISION STRIKE",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=2391781446）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "轨道精准攻击",
+        "Orbital Precision Strike",
+        "ORBITAL. PRECISION STRIKE",
+        "0xD2062CBC",
+        "3523620028",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9048,
+      "itemId": 3796132384,
+      "mixId": 3941786368,
+      "name": "临时配发：轨道游走烟雾火力网",
+      "englishName": "Temporary stratagem: Orbital Walking Barrage Smoke",
+      "internalName": "ORBITAL. WALKING BARRAGE SMOKE",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=3941786368）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "轨道游走烟雾火力网",
+        "Orbital Walking Barrage Smoke",
+        "ORBITAL. WALKING BARRAGE SMOKE",
+        "0xE2446220",
+        "3796132384",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9049,
+      "itemId": 2266266587,
+      "mixId": 2266266587,
+      "name": "临时配发：增援",
+      "englishName": "Temporary stratagem: Reinforce",
+      "internalName": "MISSIONS. REINFORCEMENT BEACON",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=2266266587）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "增援",
+        "Reinforce",
+        "MISSIONS. REINFORCEMENT BEACON",
+        "0x87147BDB",
+        "2266266587",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9050,
+      "itemId": 867876502,
+      "mixId": 548295611,
+      "name": "临时配发：重新补给",
+      "englishName": "Temporary stratagem: Resupply",
+      "internalName": "CONSUMABLES. RESUPPLY",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=548295611）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "重新补给",
+        "Resupply",
+        "CONSUMABLES. RESUPPLY",
+        "0x33BABE96",
+        "867876502",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9051,
+      "itemId": 717707279,
+      "mixId": 3467463065,
+      "name": "临时配发：火箭哨戒炮",
+      "englishName": "Temporary stratagem: Rocket Sentry",
+      "internalName": "SENTRYS. ROCKET",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=3467463065）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "火箭哨戒炮",
+        "Rocket Sentry",
+        "SENTRYS. ROCKET",
+        "A/MLS-4X Rocket Sentry",
+        "0x2AC7580F",
+        "717707279",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9052,
+      "itemId": 1337271929,
+      "mixId": 906184838,
+      "name": "临时配发：单兵导弹发射井",
+      "englishName": "Temporary stratagem: Solo Silo",
+      "internalName": "TEAM WEAPONS. MINI MISSILE SILO",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=906184838）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "单兵导弹发射井",
+        "Solo Silo",
+        "TEAM WEAPONS. MINI MISSILE SILO",
+        "MS-11 Solo Silo",
+        "0x4FB52679",
+        "1337271929",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9053,
+      "itemId": 336693041,
+      "mixId": 4030799106,
+      "name": "临时配发：矛枪",
+      "englishName": "Temporary stratagem: Speargun",
+      "internalName": "TEAM WEAPONS. HARPOON GUN",
+      "category": "combat",
+      "description": "扩展临时战备（合成 type 32，复用官方 cat10 mixId=4030799106）。可在单颗星球或全星系作为额外免费战备配发。",
+      "aliases": [
+        "矛枪",
+        "Speargun",
+        "TEAM WEAPONS. HARPOON GUN",
+        "S-11 Speargun",
+        "0x14118731",
+        "336693041",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9054,
+      "itemId": 905054095,
+      "mixId": 905054095,
+      "name": "临时配发：地毯式轰炸（氏族空间站）",
+      "englishName": "Temporary stratagem: Carpet Bomb (Clan Station)",
+      "internalName": "MISSIONS CLAN STATION. Carpet Bombing Run",
+      "category": "special",
+      "description": "氏族空间站专属隐藏空袭战备。",
+      "aliases": [
+        "地毯式轰炸（氏族空间站）",
+        "Carpet Bomb (Clan Station)",
+        "MISSIONS CLAN STATION. Carpet Bombing Run",
+        "0x35F2078F",
+        "905054095",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9055,
+      "itemId": 2663642538,
+      "mixId": 2663642538,
+      "name": "临时配发：轨道核打击（氏族空间站）",
+      "englishName": "Temporary stratagem: Orbital Nuke (Clan Station)",
+      "internalName": "MISSIONS CLAN STATION. Nuke",
+      "category": "special",
+      "description": "氏族空间站专属轨道核打击实验条目。",
+      "aliases": [
+        "轨道核打击（氏族空间站）",
+        "Orbital Nuke (Clan Station)",
+        "MISSIONS CLAN STATION. Nuke",
+        "0x9EC3F5AA",
+        "2663642538",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9056,
+      "itemId": 3989310204,
+      "mixId": 3989310204,
+      "name": "临时配发：NUX-223 地狱火炸弹",
+      "englishName": "Temporary stratagem: NUX-223 Hellbomb",
+      "internalName": "MISSIONS. HELLBOMB",
+      "category": "special",
+      "description": "常规大威力手动起爆地狱火炸弹，可在任意任务中临时呼叫。",
+      "aliases": [
+        "NUX-223 地狱火炸弹",
+        "NUX-223 Hellbomb",
+        "MISSIONS. HELLBOMB",
+        "0xEDC80AFC",
+        "3989310204",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9057,
+      "itemId": 1053576110,
+      "mixId": 1053576110,
+      "name": "临时配发：便携式地狱火炸弹（背包变体）",
+      "englishName": "Temporary stratagem: Portable Hellbomb (Backpack Variant)",
+      "internalName": "BACKPACK. HELLBOMB",
+      "category": "special",
+      "description": "便携式地狱火炸弹的独立背包变体行。",
+      "aliases": [
+        "便携式地狱火炸弹（背包变体）",
+        "Portable Hellbomb (Backpack Variant)",
+        "BACKPACK. HELLBOMB",
+        "B-100 Portable Hellbomb",
+        "0x3ECC4BAE",
+        "1053576110",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9058,
+      "itemId": 3868299561,
+      "mixId": 3868299561,
+      "name": "临时配发：满载惊喜的皮纳塔",
+      "englishName": "Temporary stratagem: Jammed Piñata",
+      "internalName": "MISSIONS. JAMMED PINATA",
+      "category": "special",
+      "description": "特殊彩蛋/事件战备条目。",
+      "aliases": [
+        "满载惊喜的皮纳塔",
+        "Jammed Piñata",
+        "MISSIONS. JAMMED PINATA",
+        "0xE6919129",
+        "3868299561",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9059,
+      "itemId": 3722314010,
+      "mixId": 3722314010,
+      "name": "临时配发：超级地球旗帜",
+      "englishName": "Temporary stratagem: Super Earth Flag",
+      "internalName": "MISSIONS. RAISE FLAG",
+      "category": "special",
+      "description": "空投超级地球旗帜（常规版）。",
+      "aliases": [
+        "超级地球旗帜",
+        "Super Earth Flag",
+        "MISSIONS. RAISE FLAG",
+        "0xDDDE011A",
+        "3722314010",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9060,
+      "itemId": 599201298,
+      "mixId": 599201298,
+      "name": "临时配发：超级地球旗帜（免清场）",
+      "englishName": "Temporary stratagem: Super Earth Flag (No Clear Area)",
+      "internalName": "MISSIONS. RAISE FLAG NO CLEAR AREA",
+      "category": "special",
+      "description": "空投超级地球旗帜（免清场变体）。",
+      "aliases": [
+        "超级地球旗帜（免清场）",
+        "Super Earth Flag (No Clear Area)",
+        "MISSIONS. RAISE FLAG NO CLEAR AREA",
+        "0x23B71612",
+        "599201298",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9061,
+      "itemId": 4177070437,
+      "mixId": 4177070437,
+      "name": "临时配发：呼叫超级驱逐舰",
+      "englishName": "Temporary stratagem: Call In Super Destroyer",
+      "internalName": "MISSIONS. CALL IN DESTROYER",
+      "category": "special",
+      "description": "特殊事件战备：呼叫超级驱逐舰。",
+      "aliases": [
+        "呼叫超级驱逐舰",
+        "Call In Super Destroyer",
+        "MISSIONS. CALL IN DESTROYER",
+        "0xF8F90965",
+        "4177070437",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9062,
+      "itemId": 3193487269,
+      "mixId": 3193487269,
+      "name": "临时配发：S.O.S.求救信标",
+      "englishName": "Temporary stratagem: SOS Beacon",
+      "internalName": "MISSIONS. SOS Beacon",
+      "category": "special",
+      "description": "任务默认自带的 S.O.S. 求救信标。",
+      "aliases": [
+        "S.O.S.求救信标",
+        "SOS Beacon",
+        "MISSIONS. SOS Beacon",
+        "SoS Beacon",
+        "0xBE58BFA5",
+        "3193487269",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9063,
+      "itemId": 1091253198,
+      "mixId": 1091253198,
+      "name": "临时配发：医疗背包（总统奖励）",
+      "englishName": "Temporary stratagem: Medic Backpack (President Reward)",
+      "internalName": "PRESIDENT REWARDS. MEDIC BACKPACK",
+      "category": "special",
+      "description": "总统奖励系列：医疗背包，可在任务中临时呼叫使用。",
+      "aliases": [
+        "医疗背包（总统奖励）",
+        "Medic Backpack (President Reward)",
+        "PRESIDENT REWARDS. MEDIC BACKPACK",
+        "0x410B33CE",
+        "1091253198",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9064,
+      "itemId": 255298804,
+      "mixId": 255298804,
+      "name": "临时配发：医疗补给（总统奖励）",
+      "englishName": "Temporary stratagem: Medical Supplies (President Reward)",
+      "internalName": "PRESIDENT REWARDS. HEALTH PACK RACK",
+      "category": "special",
+      "description": "总统奖励系列：医疗补给架。",
+      "aliases": [
+        "医疗补给（总统奖励）",
+        "Medical Supplies (President Reward)",
+        "PRESIDENT REWARDS. HEALTH PACK RACK",
+        "0x0F378CF4",
+        "255298804",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9065,
+      "itemId": 1295431756,
+      "mixId": 1295431756,
+      "name": "临时配发：弹药补给箱（总统奖励）",
+      "englishName": "Temporary stratagem: Ammo Cache (President Reward)",
+      "internalName": "PRESIDENT REWARDS. AMMO CACHE",
+      "category": "special",
+      "description": "总统奖励系列：弹药补给箱。",
+      "aliases": [
+        "弹药补给箱（总统奖励）",
+        "Ammo Cache (President Reward)",
+        "PRESIDENT REWARDS. AMMO CACHE",
+        "0x4D36B84C",
+        "1295431756",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9066,
+      "itemId": 2587901119,
+      "mixId": 2587901119,
+      "name": "临时配发：“爱国者”外骨骼装甲（总统奖励）",
+      "englishName": "Temporary stratagem: Patriot Exosuit (President Reward)",
+      "internalName": "PRESIDENT REWARDS. COMBAT WALKER",
+      "category": "special",
+      "description": "总统奖励系列：“爱国者”外骨骼装甲变体。",
+      "aliases": [
+        "“爱国者”外骨骼装甲（总统奖励）",
+        "Patriot Exosuit (President Reward)",
+        "PRESIDENT REWARDS. COMBAT WALKER",
+        "EXO-45 Patriot Exosuit",
+        "0x9A403CBF",
+        "2587901119",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9067,
+      "itemId": 3316399568,
+      "mixId": 3316399568,
+      "name": "临时配发：喷射背包（总统奖励）",
+      "englishName": "Temporary stratagem: Jump Pack (President Reward)",
+      "internalName": "PRESIDENT REWARDS. JUMPPACK BACKPACK",
+      "category": "special",
+      "description": "总统奖励系列：喷射背包变体。",
+      "aliases": [
+        "喷射背包（总统奖励）",
+        "Jump Pack (President Reward)",
+        "PRESIDENT REWARDS. JUMPPACK BACKPACK",
+        "LIFT-850 Jump Pack",
+        "0xC5AC3DD0",
+        "3316399568",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9068,
+      "itemId": 3275255096,
+      "mixId": 3275255096,
+      "name": "临时配发：火箭哨戒炮（总统奖励）",
+      "englishName": "Temporary stratagem: Rocket Sentry (President Reward)",
+      "internalName": "PRESIDENT REWARDS. ROCKET SENTRY",
+      "category": "special",
+      "description": "总统奖励系列：火箭哨戒炮变体。",
+      "aliases": [
+        "火箭哨戒炮（总统奖励）",
+        "Rocket Sentry (President Reward)",
+        "PRESIDENT REWARDS. ROCKET SENTRY",
+        "A/MLS-4X Rocket Sentry",
+        "0xC3386D38",
+        "3275255096",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9069,
+      "itemId": 1567517764,
+      "mixId": 1567517764,
+      "name": "临时配发：机枪（总统奖励）",
+      "englishName": "Temporary stratagem: Machine Gun (President Reward)",
+      "internalName": "PRESIDENT REWARDS. MACHINEGUN",
+      "category": "special",
+      "description": "总统奖励系列：机枪变体。",
+      "aliases": [
+        "机枪（总统奖励）",
+        "Machine Gun (President Reward)",
+        "PRESIDENT REWARDS. MACHINEGUN",
+        "0x5D6E6C44",
+        "1567517764",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9070,
+      "itemId": 3753216434,
+      "mixId": 3753216434,
+      "name": "临时配发：消耗性反坦克武器（强化版）",
+      "englishName": "Temporary stratagem: Expendable Anti-Tank (Booster)",
+      "internalName": "TEAM WEAPONS. EXPENDABLE ANTI-TANK (Booster)",
+      "category": "special",
+      "description": "强化变体：消耗性反坦克武器。",
+      "aliases": [
+        "消耗性反坦克武器（强化版）",
+        "Expendable Anti-Tank (Booster)",
+        "TEAM WEAPONS. EXPENDABLE ANTI-TANK (Booster)",
+        "EAT-17 Expendable Anti-Tank",
+        "0xDFB589B2",
+        "3753216434",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9071,
+      "itemId": 4007058507,
+      "mixId": 4007058507,
+      "name": "临时配发：快速侦察载具-重机枪（强化版）",
+      "englishName": "Temporary stratagem: Fast Recon Vehicle - Gunner (Booster)",
+      "internalName": "VEHICLES. FAST RECON VEHICLE (Gunner) (Booster)",
+      "category": "special",
+      "description": "强化变体：M-102 重机枪快速侦察载具。",
+      "aliases": [
+        "快速侦察载具-重机枪（强化版）",
+        "Fast Recon Vehicle - Gunner (Booster)",
+        "VEHICLES. FAST RECON VEHICLE (Gunner) (Booster)",
+        "0xEED6DC4B",
+        "4007058507",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9072,
+      "itemId": 2715641240,
+      "mixId": 2715641240,
+      "name": "临时配发：快速侦察载具-火焰喷射器（强化版）",
+      "englishName": "Temporary stratagem: Fast Recon Vehicle - Flamer (Booster)",
+      "internalName": "VEHICLES. FAST RECON VEHICLE (Flamer) (Booster)",
+      "category": "special",
+      "description": "强化变体：M-104 喷火快速侦察载具。",
+      "aliases": [
+        "快速侦察载具-火焰喷射器（强化版）",
+        "Fast Recon Vehicle - Flamer (Booster)",
+        "VEHICLES. FAST RECON VEHICLE (Flamer) (Booster)",
+        "0xA1DD6598",
+        "2715641240",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9073,
+      "itemId": 344455342,
+      "mixId": 344455342,
+      "name": "临时配发：快速侦察载具-自动补给机炮（强化版）",
+      "englishName": "Temporary stratagem: Fast Recon Vehicle - Resupply Auto Turret (Booster)",
+      "internalName": "VEHICLES. FAST RECON VEHICLE (Resupply Auto Turret) (Booster)",
+      "category": "special",
+      "description": "强化变体：M-103 自动补给机炮快速侦察载具。",
+      "aliases": [
+        "快速侦察载具-自动补给机炮（强化版）",
+        "Fast Recon Vehicle - Resupply Auto Turret (Booster)",
+        "VEHICLES. FAST RECON VEHICLE (Resupply Auto Turret) (Booster)",
+        "0x1487F8AE",
+        "344455342",
+        "扩展战备",
+        "合成战备"
+      ]
+    },
+    {
+      "effectId": 9074,
+      "itemId": 65564476,
+      "mixId": 65564476,
+      "name": "临时配发：启动钻机（任务专属）",
+      "englishName": "Temporary stratagem: Activate Drill / Oil Rig Extract (Mission)",
+      "internalName": "MISSIONS. OIL RIG EXTRACT",
+      "category": "mission",
+      "description": "任务专属：油井/钻机启动目标。",
+      "aliases": [
+        "启动钻机（任务专属）",
+        "Activate Drill / Oil Rig Extract (Mission)",
+        "MISSIONS. OIL RIG EXTRACT",
+        "0x03E86F3C",
+        "65564476",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9075,
+      "itemId": 913592461,
+      "mixId": 913592461,
+      "name": "临时配发：含水层钻机（任务专属）",
+      "englishName": "Temporary stratagem: Aquifer Drill (Mission)",
+      "internalName": "MISSIONS. POISON DRILL",
+      "category": "mission",
+      "description": "任务专属：含水层投毒/钻探目标。",
+      "aliases": [
+        "含水层钻机（任务专属）",
+        "Aquifer Drill (Mission)",
+        "MISSIONS. POISON DRILL",
+        "Aquifer Drill",
+        "0x3674508D",
+        "913592461",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9076,
+      "itemId": 2720892179,
+      "mixId": 2720892179,
+      "name": "临时配发：桩锤（任务专属）",
+      "englishName": "Temporary stratagem: Bug Thumper (Mission)",
+      "internalName": "MISSIONS. BUG THUMPER",
+      "category": "mission",
+      "description": "任务专属：诱虫桩锤目标。",
+      "aliases": [
+        "桩锤（任务专属）",
+        "Bug Thumper (Mission)",
+        "MISSIONS. BUG THUMPER",
+        "0xA22D8513",
+        "2720892179",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9077,
+      "itemId": 1606251952,
+      "mixId": 1606251952,
+      "name": "临时配发：货物集装箱 A（任务专属）",
+      "englishName": "Temporary stratagem: Cargo Container A (Mission)",
+      "internalName": "MISSIONS. CARGO CONTAINER",
+      "category": "mission",
+      "description": "任务专属：空投货物集装箱。",
+      "aliases": [
+        "货物集装箱 A（任务专属）",
+        "Cargo Container A (Mission)",
+        "MISSIONS. CARGO CONTAINER",
+        "Cargo Container",
+        "0x5FBD75B0",
+        "1606251952",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9078,
+      "itemId": 2670122272,
+      "mixId": 2670122272,
+      "name": "临时配发：货物集装箱 B（任务专属）",
+      "englishName": "Temporary stratagem: Cargo Container B (Mission)",
+      "internalName": "MISSIONS. CARGO CONTAINER",
+      "category": "mission",
+      "description": "任务专属：空投货物集装箱变体。",
+      "aliases": [
+        "货物集装箱 B（任务专属）",
+        "Cargo Container B (Mission)",
+        "MISSIONS. CARGO CONTAINER",
+        "Cargo Container",
+        "0x9F26D520",
+        "2670122272",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9079,
+      "itemId": 681028671,
+      "mixId": 681028671,
+      "name": "临时配发：数据接口（任务专属）",
+      "englishName": "Temporary stratagem: Data Jack (Mission)",
+      "internalName": "MISSIONS. DATA JACK",
+      "category": "mission",
+      "description": "任务专属：数据接口目标。",
+      "aliases": [
+        "数据接口（任务专属）",
+        "Data Jack (Mission)",
+        "MISSIONS. DATA JACK",
+        "0x2897AC3F",
+        "681028671",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9080,
+      "itemId": 716273285,
+      "mixId": 716273285,
+      "name": "临时配发：强钻炸药（任务专属）",
+      "englishName": "Temporary stratagem: Drilling Charge (Mission)",
+      "internalName": "MISSIONS. DRILLING CHARGE",
+      "category": "mission",
+      "description": "任务专属：钻孔爆破炸药。",
+      "aliases": [
+        "强钻炸药（任务专属）",
+        "Drilling Charge (Mission)",
+        "MISSIONS. DRILLING CHARGE",
+        "0x2AB17685",
+        "716273285",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9081,
+      "itemId": 716088572,
+      "mixId": 716088572,
+      "name": "临时配发：紧急撤离信标（任务专属）",
+      "englishName": "Temporary stratagem: Emergency Extraction Beacon (Mission)",
+      "internalName": "MISSIONS. EMERGENCY EXTRACTION BEACON",
+      "category": "mission",
+      "description": "任务专属：紧急撤离信标。",
+      "aliases": [
+        "紧急撤离信标（任务专属）",
+        "Emergency Extraction Beacon (Mission)",
+        "MISSIONS. EMERGENCY EXTRACTION BEACON",
+        "0x2AAEA4FC",
+        "716088572",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9082,
+      "itemId": 115737856,
+      "mixId": 115737856,
+      "name": "临时配发：撤离信标（任务专属）",
+      "englishName": "Temporary stratagem: Extraction Beacon (Mission)",
+      "internalName": "MISSIONS. EXTRACTION",
+      "category": "mission",
+      "description": "任务专属：撤离点信标。",
+      "aliases": [
+        "撤离信标（任务专属）",
+        "Extraction Beacon (Mission)",
+        "MISSIONS. EXTRACTION",
+        "0x06E60500",
+        "115737856",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9083,
+      "itemId": 2230051894,
+      "mixId": 2230051894,
+      "name": "临时配发：撤离信标（教学版）",
+      "englishName": "Temporary stratagem: Extraction Beacon (Tutorial)",
+      "internalName": "[TUTORIAL] EXTRACTION",
+      "category": "mission",
+      "description": "新兵训练教学专用撤离信标。",
+      "aliases": [
+        "撤离信标（教学版）",
+        "Extraction Beacon (Tutorial)",
+        "[TUTORIAL] EXTRACTION",
+        "0x84EBE436",
+        "2230051894",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9084,
+      "itemId": 871315230,
+      "mixId": 871315230,
+      "name": "临时配发：撤离呼叫（任务专属）",
+      "englishName": "Temporary stratagem: Extraction Call-In (Mission)",
+      "internalName": "MISSIONS. EXTRACTION BEACON",
+      "category": "mission",
+      "description": "任务专属：常规撤离信标。",
+      "aliases": [
+        "撤离呼叫（任务专属）",
+        "Extraction Call-In (Mission)",
+        "MISSIONS. EXTRACTION BEACON",
+        "0x33EF371E",
+        "871315230",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9085,
+      "itemId": 1503060624,
+      "mixId": 1503060624,
+      "name": "临时配发：“虫窝破裂者”钻机（任务专属）",
+      "englishName": "Temporary stratagem: Hive Breaker Drill (Mission)",
+      "internalName": "MISSIONS. BUG PLUG",
+      "category": "mission",
+      "description": "任务专属：虫窝爆破目标。",
+      "aliases": [
+        "“虫窝破裂者”钻机（任务专属）",
+        "Hive Breaker Drill (Mission)",
+        "MISSIONS. BUG PLUG",
+        "Hive Breaker Drill",
+        "0x5996E290",
+        "1503060624",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9086,
+      "itemId": 509712523,
+      "mixId": 509712523,
+      "name": "临时配发：立即撤离信标（任务专属）",
+      "englishName": "Temporary stratagem: Immediate Extraction Beacon (Mission)",
+      "internalName": "MISSIONS. IMMEDIATE EXTRACTION BEACON",
+      "category": "mission",
+      "description": "任务专属：立即撤离信标。",
+      "aliases": [
+        "立即撤离信标（任务专属）",
+        "Immediate Extraction Beacon (Mission)",
+        "MISSIONS. IMMEDIATE EXTRACTION BEACON",
+        "0x1E61988B",
+        "509712523",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9087,
+      "itemId": 705279885,
+      "mixId": 705279885,
+      "name": "临时配发：便携式通信中继站（任务专属）",
+      "englishName": "Temporary stratagem: Portable Comms Relay (Mission)",
+      "internalName": "MISSIONS. MOBILE COMMS RELAY",
+      "category": "mission",
+      "description": "任务专属：移动通信中继目标。",
+      "aliases": [
+        "便携式通信中继站（任务专属）",
+        "Portable Comms Relay (Mission)",
+        "MISSIONS. MOBILE COMMS RELAY",
+        "Portable Comms Relay",
+        "0x2A09B78D",
+        "705279885",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9088,
+      "itemId": 685210453,
+      "mixId": 685210453,
+      "name": "临时配发：勘探钻机（任务专属）",
+      "englishName": "Temporary stratagem: Prospecting Drill (Mission)",
+      "internalName": "MISSIONS. PROSPECTING DRILL",
+      "category": "mission",
+      "description": "任务专属：用于勘探目标区域。",
+      "aliases": [
+        "勘探钻机（任务专属）",
+        "Prospecting Drill (Mission)",
+        "MISSIONS. PROSPECTING DRILL",
+        "0x28D77B55",
+        "685210453",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9089,
+      "itemId": 863373678,
+      "mixId": 863373678,
+      "name": "临时配发：增援（教学版）",
+      "englishName": "Temporary stratagem: Reinforce (Tutorial)",
+      "internalName": "TUTORIAL REINFORCEMENT BEACON",
+      "category": "mission",
+      "description": "新兵训练教学专用增援信标。",
+      "aliases": [
+        "增援（教学版）",
+        "Reinforce (Tutorial)",
+        "TUTORIAL REINFORCEMENT BEACON",
+        "0x3376096E",
+        "863373678",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9090,
+      "itemId": 1232978203,
+      "mixId": 1232978203,
+      "name": "临时配发：遥控炸药（任务专属）",
+      "englishName": "Temporary stratagem: Remote Explosives (Mission)",
+      "internalName": "MISSIONS. REMOTE EXPLOSIVES",
+      "category": "mission",
+      "description": "任务专属：远程引爆炸药。",
+      "aliases": [
+        "遥控炸药（任务专属）",
+        "Remote Explosives (Mission)",
+        "MISSIONS. REMOTE EXPLOSIVES",
+        "0x497DC11B",
+        "1232978203",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9091,
+      "itemId": 1005987791,
+      "mixId": 1005987791,
+      "name": "临时配发：扰频器（任务专属）",
+      "englishName": "Temporary stratagem: Scrambler (Mission)",
+      "internalName": "MISSIONS. Scrambler",
+      "category": "mission",
+      "description": "任务专属：信号扰频器。",
+      "aliases": [
+        "扰频器（任务专属）",
+        "Scrambler (Mission)",
+        "MISSIONS. Scrambler",
+        "0x3BF627CF",
+        "1005987791",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9092,
+      "itemId": 2985177386,
+      "mixId": 2985177386,
+      "name": "临时配发：超级地球武装部队大炮（任务专属）",
+      "englishName": "Temporary stratagem: SEAF Artillery (Mission)",
+      "internalName": "MISSIONS. SEAF GUN",
+      "category": "mission",
+      "description": "任务专属：需地图上存在已装填的 SEAF 大炮设施。",
+      "aliases": [
+        "超级地球武装部队大炮（任务专属）",
+        "SEAF Artillery (Mission)",
+        "MISSIONS. SEAF GUN",
+        "0xB1EE312A",
+        "2985177386",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9093,
+      "itemId": 1449420233,
+      "mixId": 1449420233,
+      "name": "临时配发：SEAF 步兵小队（空舱占位）",
+      "englishName": "Temporary stratagem: SEAF Squad (Placeholder)",
+      "internalName": "SEAF Squad",
+      "category": "mission",
+      "description": "半成品占位条目：实测可呼叫但空投舱为空。",
+      "aliases": [
+        "SEAF 步兵小队（空舱占位）",
+        "SEAF Squad (Placeholder)",
+        "SEAF Squad",
+        "0x566465C9",
+        "1449420233",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9094,
+      "itemId": 650447969,
+      "mixId": 650447969,
+      "name": "临时配发：地震探测仪（任务专属）",
+      "englishName": "Temporary stratagem: Seismic Probe (Mission)",
+      "internalName": "MISSIONS. SEISMIC PROBE",
+      "category": "mission",
+      "description": "任务专属：用于地质勘探目标区域。",
+      "aliases": [
+        "地震探测仪（任务专属）",
+        "Seismic Probe (Mission)",
+        "MISSIONS. SEISMIC PROBE",
+        "0x26C50C61",
+        "650447969",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9095,
+      "itemId": 1824787072,
+      "mixId": 1824787072,
+      "name": "临时配发：虫塔杀菌器（任务专属）",
+      "englishName": "Temporary stratagem: Spire Sterilizer (Mission)",
+      "internalName": "MISSIONS. SPIRE STERILIZER",
+      "category": "mission",
+      "description": "任务专属：虫塔杀菌目标。",
+      "aliases": [
+        "虫塔杀菌器（任务专属）",
+        "Spire Sterilizer (Mission)",
+        "MISSIONS. SPIRE STERILIZER",
+        "0x6CC40A80",
+        "1824787072",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9096,
+      "itemId": 2319566343,
+      "mixId": 2319566343,
+      "name": "临时配发：运送超级固态硬盘（任务专属）",
+      "englishName": "Temporary stratagem: SSSD Delivery (Mission)",
+      "internalName": "MISSIONS. Carry Data",
+      "category": "mission",
+      "description": "任务专属：呼叫 SSSD 硬盘箱。",
+      "aliases": [
+        "运送超级固态硬盘（任务专属）",
+        "SSSD Delivery (Mission)",
+        "MISSIONS. Carry Data",
+        "0x8A41C607",
+        "2319566343",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9097,
+      "itemId": 3928947721,
+      "mixId": 3928947721,
+      "name": "临时配发：运送超级固态硬盘-生化人（任务专属）",
+      "englishName": "Temporary stratagem: SSSD Delivery - Cyborg (Mission)",
+      "internalName": "MISSIONS. Cyborg Carry Data",
+      "category": "mission",
+      "description": "任务专属：生化人阵营 SSSD 硬盘箱。",
+      "aliases": [
+        "运送超级固态硬盘-生化人（任务专属）",
+        "SSSD Delivery - Cyborg (Mission)",
+        "MISSIONS. Cyborg Carry Data",
+        "0xEA2EFC09",
+        "3928947721",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9098,
+      "itemId": 2186648412,
+      "mixId": 2186648412,
+      "name": "临时配发：战术摄像机（任务专属）",
+      "englishName": "Temporary stratagem: Tactical Video Camera (Mission)",
+      "internalName": "MISSIONS. SHOULDER MOUNTED CAMERA",
+      "category": "mission",
+      "description": "任务专属：肩扛战术摄像机。",
+      "aliases": [
+        "战术摄像机（任务专属）",
+        "Tactical Video Camera (Mission)",
+        "MISSIONS. SHOULDER MOUNTED CAMERA",
+        "Tactical Video Camera",
+        "0x82559B5C",
+        "2186648412",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9099,
+      "itemId": 1426041086,
+      "mixId": 1426041086,
+      "name": "临时配发：地壳钻机（任务专属）",
+      "englishName": "Temporary stratagem: Tectonic Drill (Mission)",
+      "internalName": "MISSIONS. TCS 03 THUMPER",
+      "category": "mission",
+      "description": "任务专属：地壳/TCS 钻探目标。",
+      "aliases": [
+        "地壳钻机（任务专属）",
+        "Tectonic Drill (Mission)",
+        "MISSIONS. TCS 03 THUMPER",
+        "Tectonic Drill",
+        "0x54FFA8FE",
+        "1426041086",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    },
+    {
+      "effectId": 9100,
+      "itemId": 3300666223,
+      "mixId": 3300666223,
+      "name": "临时配发：上传数据（任务专属）",
+      "englishName": "Temporary stratagem: Upload Data (Mission)",
+      "internalName": "MISSIONS. Upload Discovery",
+      "category": "mission",
+      "description": "任务专属：上传发现数据目标。",
+      "aliases": [
+        "上传数据（任务专属）",
+        "Upload Data (Mission)",
+        "MISSIONS. Upload Discovery",
+        "0xC4BC2B6F",
+        "3300666223",
+        "扩展战备",
+        "合成战备",
+        "任务专属"
+      ]
+    }
+  ]
+}

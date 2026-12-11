@@ -26,15 +26,17 @@ import (
 	"time"
 
 	"hd2-strain-lab/assets"
+	"hd2-strain-lab/internal/catalog"
 	"hd2-strain-lab/internal/certs"
 	"hd2-strain-lab/internal/config"
 )
 
 var (
-	statusPathRe     = regexp.MustCompile(`(?i)^/api/WarSeason/([0-9]+)/Status$`)
-	warInfoPathRe    = regexp.MustCompile(`(?i)^/api/WarSeason/([0-9]+)/WarInfo$`)
-	effectsPathRe    = regexp.MustCompile(`(?i)^/api/WarSeason/GalacticWarEffects$`)
-	gameClientPathRe = regexp.MustCompile(`(?i)^/api/Configuration/GameClient$`)
+	statusPathRe     = regexp.MustCompile(`(?i)^/api/WarSeason/([0-9]+)/Status/?$`)
+	warInfoPathRe    = regexp.MustCompile(`(?i)^/api/WarSeason/([0-9]+)/WarInfo/?$`)
+	effectsPathRe    = regexp.MustCompile(`(?i)^/api/WarSeason/GalacticWarEffects/?$`)
+	gameClientPathRe = regexp.MustCompile(`(?i)^/api/Configuration/GameClient/?$`)
+	progItemsPathRe  = regexp.MustCompile(`(?i)^/api/Progression/items/?$`)
 )
 
 const defaultStatusCacheTTL = 5 * time.Minute
@@ -55,10 +57,14 @@ type Stats struct {
 	StatusHits         int
 	StatusCacheHits    int
 	StatusUpstreamHits int
-	Rewrites           int
-	EffectsRewrites    int
-	GameClientRewrites int
-	CatalogCount       int
+	Rewrites              int
+	EffectsRewrites       int
+	ProgItemsRewrites     int
+	SyntheticEffectsAdded int
+	ItemsCatalogReady     bool
+	EffectsCatalogReady   bool
+	GameClientRewrites    int
+	CatalogCount          int
 	WarID              int
 	LastMessage        string
 	LastStatusAt       time.Time
@@ -105,11 +111,12 @@ type Server struct {
 
 func NewServer(cm *certs.Manager, plan config.Plan, settings config.Settings, onUpdate func(), onLiveStatus func(raw []byte)) *Server {
 	rwCtx := &RewriteContext{
-		AllowedEffects:  make(map[int]bool),
-		EffectTypes:     make(map[int]int),
-		AllowAllEffects: settings.AllowAllEffects,
-		CampaignIDs:     make(map[int]int),
-		DefenseStates:   make(map[int]DefenseState),
+		AllowedEffects:            make(map[int]bool),
+		EffectTypes:               make(map[int]int),
+		AllowAllEffects:           settings.AllowAllEffects,
+		DisableExtendedStratagems: settings.DisableExtendedStratagems,
+		CampaignIDs:               make(map[int]int),
+		DefenseStates:             make(map[int]DefenseState),
 	}
 	// Seed initial WarInfo region reference from bundled snapshot
 	if doc, err := decodeJSONObject(assets.WarInfoJSON); err == nil {
@@ -423,6 +430,9 @@ func (s *Server) UpdatePlan(plan config.Plan) {
 		}
 	}
 	var extras []string
+	if len(s.plan.GlobalEffects) > 0 {
+		extras = append(extras, fmt.Sprintf("%d 项全星系配发", len(s.plan.GlobalEffects)))
+	}
 	if len(s.plan.DisabledGlobalEffects) > 0 {
 		extras = append(extras, fmt.Sprintf("%d 项全局取消效果", len(s.plan.DisabledGlobalEffects)))
 	}
@@ -444,6 +454,7 @@ func (s *Server) UpdateSettings(settings config.Settings) {
 	s.mu.Lock()
 	s.settings = settings
 	s.rwCtx.AllowAllEffects = settings.AllowAllEffects
+	s.rwCtx.DisableExtendedStratagems = settings.DisableExtendedStratagems
 	s.mu.Unlock()
 }
 
@@ -757,6 +768,7 @@ func (s *Server) handleTargetMITM(clientConn net.Conn, br *bufio.Reader) {
 		isWarInfo := warInfoPathRe.MatchString(path)
 		isEffects := effectsPathRe.MatchString(path)
 		isGameClient := gameClientPathRe.MatchString(path)
+		isProgItems := progItemsPathRe.MatchString(path)
 
 		reqAE := req.Header.Get("Accept-Encoding")
 		reqCC := req.Header.Get("Cache-Control")
@@ -854,7 +866,7 @@ func (s *Server) handleTargetMITM(clientConn net.Conn, br *bufio.Reader) {
 			_, _ = tlsClient.Write([]byte("HTTP/1.1 100 Continue\r\n\r\n"))
 			upReq.Header.Del("Expect")
 		}
-		if req.Method == http.MethodGet && (isStatus || isWarInfo || isEffects || isGameClient) {
+		if req.Method == http.MethodGet && (isStatus || isWarInfo || isEffects || isGameClient || isProgItems) {
 			upReq.Header.Del("If-None-Match")
 			upReq.Header.Del("If-Modified-Since")
 			upReq.Header.Del("If-Match")
@@ -895,8 +907,8 @@ func (s *Server) handleTargetMITM(clientConn net.Conn, br *bufio.Reader) {
 		outBody := rawBody
 		rebuilt := false
 
-		if resp.StatusCode == http.StatusOK && req.Method == http.MethodGet && (isStatus || isWarInfo || isEffects || isGameClient) {
-			if isStatus || isEffects {
+		if resp.StatusCode == http.StatusOK && req.Method == http.MethodGet && (isStatus || isWarInfo || isEffects || isGameClient || isProgItems) {
+			if isStatus || isEffects || isProgItems {
 				stripResponseCacheHeaders(resp)
 			}
 			plain, wasGz, errGz := maybeGunzip(rawBody, resp.Header.Get("Content-Encoding"))
@@ -910,6 +922,19 @@ func (s *Server) handleTargetMITM(clientConn net.Conn, br *bufio.Reader) {
 				}
 			} else {
 				switch {
+				case isProgItems:
+					patched, changed := s.handleProgressionItemsRewrite(plain)
+					if changed {
+						outBody = patched
+						rebuilt = true
+						if wasGz {
+							resp.Header.Del("Content-Encoding")
+						}
+						resp.TransferEncoding = nil
+						resp.Header.Del("Transfer-Encoding")
+						resp.Header.Set("Content-Length", strconv.Itoa(len(outBody)))
+						resp.ContentLength = int64(len(outBody))
+					}
 				case isEffects:
 					s.handleObservedEffects(plain)
 					s.mu.RLock()
@@ -1089,30 +1114,101 @@ func stripResponseCacheHeaders(resp *http.Response) {
 	resp.Header.Del("Digest")
 }
 
-func (s *Server) handleEffectsRewrite(plain []byte) ([]byte, bool) {
+func (s *Server) handleProgressionItemsRewrite(plain []byte) ([]byte, bool) {
 	s.mu.RLock()
-	plan := s.plan.Clone()
+	disableExt := s.settings.DisableExtendedStratagems
 	s.mu.RUnlock()
-
-	if len(plan.EffectValueOverrides) == 0 {
+	if disableExt {
 		return plain, false
 	}
-	patched, changed, err := RewriteEffects(plain, plan)
+
+	patched, added, err := RewriteProgressionItems(plain, catalog.SyntheticStratagems())
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if err != nil {
-		s.stats.LastMessage = "效果数值改写跳过: " + err.Error()
+		s.stats.LastMessage = "扩展战备物品目录注入跳过: " + err.Error()
 		s.appendLogLocked(s.stats.LastMessage)
+		s.mu.Unlock()
 		go s.notify()
 		return plain, false
 	}
-	if changed > 0 {
-		s.stats.EffectsRewrites++
-		s.stats.LastMessage = fmt.Sprintf("已改写 GalacticWarEffects 数值（%d 项覆盖，需启动/重启游戏生效）", changed)
+	s.stats.ItemsCatalogReady = true
+	if added > 0 {
+		s.stats.ProgItemsRewrites++
+		s.stats.LastMessage = fmt.Sprintf("已注册扩展战备物品目录 (+%d 项，支持全战备 15 秒热配发)", added)
 		s.appendLogLocked(s.stats.LastMessage)
+		s.mu.Unlock()
+		s.writeTrace("PROG_ITEMS_REWRITE added=%d", added)
 		go s.notify()
 		return patched, true
 	}
+	s.mu.Unlock()
+	go s.notify()
+	return plain, false
+}
+
+func (s *Server) handleEffectsRewrite(plain []byte) ([]byte, bool) {
+	s.mu.RLock()
+	plan := s.plan.Clone()
+	disableExt := s.settings.DisableExtendedStratagems
+	s.mu.RUnlock()
+
+	cur := plain
+	valChanged := 0
+	if len(plan.EffectValueOverrides) > 0 {
+		var err error
+		cur, valChanged, err = RewriteEffects(cur, plan)
+		if err != nil {
+			s.mu.Lock()
+			s.stats.LastMessage = "效果数值改写跳过: " + err.Error()
+			s.appendLogLocked(s.stats.LastMessage)
+			s.mu.Unlock()
+			go s.notify()
+			return plain, false
+		}
+	}
+
+	synAdded := 0
+	if !disableExt {
+		patchedSyn, added, err := InjectSyntheticStratagemEffects(cur, catalog.SyntheticStratagems())
+		if err != nil {
+			s.mu.Lock()
+			s.stats.LastMessage = "扩展临时战备目录注入跳过: " + err.Error()
+			s.appendLogLocked(s.stats.LastMessage)
+			s.mu.Unlock()
+			go s.notify()
+			if valChanged > 0 {
+				return cur, true
+			}
+			return plain, false
+		}
+		if added > 0 {
+			cur = patchedSyn
+			synAdded = added
+		}
+	}
+
+	s.mu.Lock()
+	if !disableExt {
+		s.stats.EffectsCatalogReady = true
+		s.stats.SyntheticEffectsAdded = synAdded
+	}
+	if valChanged > 0 || synAdded > 0 {
+		s.stats.EffectsRewrites++
+		switch {
+		case valChanged > 0 && synAdded > 0:
+			s.stats.LastMessage = fmt.Sprintf("已改写 GalacticWarEffects（%d 项数值覆盖 + %d 项全战备扩展目录）", valChanged, synAdded)
+		case valChanged > 0:
+			s.stats.LastMessage = fmt.Sprintf("已改写 GalacticWarEffects 数值（%d 项覆盖，需启动/重启游戏生效）", valChanged)
+		default:
+			s.stats.LastMessage = fmt.Sprintf("已注册全战备扩展临时目录 (+%d 项，局间可 15 秒热切换)", synAdded)
+		}
+		s.appendLogLocked(s.stats.LastMessage)
+		s.mu.Unlock()
+		s.writeTrace("EFFECTS_REWRITE valChanged=%d synAdded=%d", valChanged, synAdded)
+		go s.notify()
+		return cur, true
+	}
+	s.mu.Unlock()
 	return plain, false
 }
 
@@ -1222,12 +1318,13 @@ func (s *Server) handleStatusRewrite(plain []byte) ([]byte, bool) {
 		clear(s.rwCtx.DefenseStates)
 	}
 	localCtx := &RewriteContext{
-		AllowedEffects:  maps.Clone(s.rwCtx.AllowedEffects),
-		EffectTypes:     maps.Clone(s.rwCtx.EffectTypes),
-		AllowAllEffects: s.rwCtx.AllowAllEffects,
-		RegionReference: s.rwCtx.RegionReference,
-		CampaignIDs:     maps.Clone(s.rwCtx.CampaignIDs),
-		DefenseStates:   maps.Clone(s.rwCtx.DefenseStates),
+		AllowedEffects:            maps.Clone(s.rwCtx.AllowedEffects),
+		EffectTypes:               maps.Clone(s.rwCtx.EffectTypes),
+		AllowAllEffects:           s.rwCtx.AllowAllEffects,
+		DisableExtendedStratagems: s.rwCtx.DisableExtendedStratagems,
+		RegionReference:           s.rwCtx.RegionReference,
+		CampaignIDs:               maps.Clone(s.rwCtx.CampaignIDs),
+		DefenseStates:             maps.Clone(s.rwCtx.DefenseStates),
 	}
 	if localCtx.CampaignIDs == nil {
 		localCtx.CampaignIDs = make(map[int]int)
@@ -1268,8 +1365,13 @@ func (s *Server) handleStatusRewrite(plain []byte) ([]byte, bool) {
 		s.stats.LastRewriteAt = now
 		s.stats.AppliedPlanDigest = planDigest
 		if summary.PlanetsPatched == 0 {
-			s.stats.LastMessage = fmt.Sprintf("已下发改写 #%d（全局效果 -%d，共 %d 处变更）[%s]",
-				s.stats.Rewrites, summary.EffectsRemoved, summary.ChangedCount, tag)
+			if summary.EffectsAdded > 0 {
+				s.stats.LastMessage = fmt.Sprintf("已下发改写 #%d（全星系 +%d / -%d 效果，共 %d 处变更）[%s]",
+					s.stats.Rewrites, summary.EffectsAdded, summary.EffectsRemoved, summary.ChangedCount, tag)
+			} else {
+				s.stats.LastMessage = fmt.Sprintf("已下发改写 #%d（全局效果 -%d，共 %d 处变更）[%s]",
+					s.stats.Rewrites, summary.EffectsRemoved, summary.ChangedCount, tag)
+			}
 		} else {
 			s.stats.LastMessage = fmt.Sprintf("已下发改写 #%d（%d 颗星球，+%d / -%d 效果，共 %d 处变更）[%s]",
 				s.stats.Rewrites, summary.PlanetsPatched, summary.EffectsAdded, summary.EffectsRemoved, summary.ChangedCount, tag)
@@ -1278,7 +1380,7 @@ func (s *Server) handleStatusRewrite(plain []byte) ([]byte, bool) {
 	} else {
 		prevDigest := s.stats.AppliedPlanDigest
 		s.stats.AppliedPlanDigest = planDigest
-		if countEnabled(plan) == 0 && len(plan.DisabledGlobalEffects) == 0 {
+		if countEnabled(plan) == 0 && len(plan.DisabledGlobalEffects) == 0 && len(plan.GlobalEffects) == 0 {
 			s.stats.LastMessage = fmt.Sprintf("收到战况 Status（已启用 0 颗星球，透传原样）[%s]", tag)
 		} else {
 			s.stats.LastMessage = fmt.Sprintf("收到战况 Status（配置已生效或无需新增变更）[%s]", tag)

@@ -5,6 +5,9 @@ import _ "embed"
 //go:embed war_catalog.json
 var WarCatalogJSON []byte
 
+//go:embed stratagems.json
+var StratagemsJSON []byte
+
 //go:embed war_info.json
 var WarInfoJSON []byte
 

@@ -1271,5 +1271,63 @@ func TestUIBiomeHazardFilterAndRegionDisplay(t *testing.T) {
 	}
 }
 
+func TestUIExtendedTemporaryStratagemsAndGlobalDispatch(t *testing.T) {
+	prof := t.TempDir()
+	t.Setenv("HD2_STRAIN_LAB_PROFILE", prof)
+
+	app, err := NewApp()
+	if err != nil {
+		t.Fatalf("NewApp failed: %v", err)
+	}
+	defer app.stopProxy()
+
+	tt := ui.NewTester(app.View, 1380, 900)
+
+	// 1. Filter to 临时配发战备 -> 秃鹫系列, select planet #1, pick Buzzard Pursuit Missile (#9001)
+	if err := tt.Click("克伦达斯II"); err != nil {
+		t.Fatalf("select planet #1 failed: %v", err)
+	}
+	if err := tt.Click("临时配发战备"); err != nil {
+		t.Fatalf("click 临时配发战备 failed: %v", err)
+	}
+	if err := tt.Click("秃鹫系列"); err != nil {
+		t.Fatalf("click 秃鹫系列 failed: %v", err)
+	}
+	if !tt.HasText("临时配发：“秃鹫”追踪导弹打击") {
+		t.Fatalf("expected Buzzard Pursuit Missile visible in 秃鹫系列 filter, texts=%v", tt.Texts())
+	}
+	if err := tt.Click("临时配发：“秃鹫”追踪导弹打击"); err != nil {
+		t.Fatalf("click Buzzard #9001 failed: %v", err)
+	}
+	if err := tt.Click("保存并下发到代理"); err != nil {
+		t.Fatalf("save planet #1 failed: %v", err)
+	}
+	if len(app.plan.Targets) != 1 || !slices.Equal(app.plan.Targets[0].Effects, []int{9001}) {
+		t.Fatalf("expected planet #1 effects [9001], got %+v", app.plan.Targets)
+	}
+
+	// 2. Switch to 全星系配发 mode and toggle Buzzard Mini-Nuke (#9003) globally
+	if err := tt.Click("全星系配发"); err != nil {
+		t.Fatalf("click 全星系配发 scope failed: %v", err)
+	}
+	if err := tt.Click("临时配发：“秃鹫”迷你核打击"); err != nil {
+		t.Fatalf("click Buzzard Mini-Nuke #9003 failed: %v", err)
+	}
+	if !slices.Equal(app.plan.GlobalEffects, []int{9003}) {
+		t.Fatalf("expected plan.GlobalEffects [9003], got %v", app.plan.GlobalEffects)
+	}
+	if !tt.HasText("全星系配发效果 / 临时战备 (1)") {
+		t.Fatalf("expected custom global effects card visible, texts=%v", tt.Texts())
+	}
+
+	loaded, err := config.LoadPlan(prof)
+	if err != nil {
+		t.Fatalf("LoadPlan failed: %v", err)
+	}
+	if !slices.Equal(loaded.GlobalEffects, []int{9003}) {
+		t.Fatalf("expected persisted GlobalEffects [9003], got %+v", loaded)
+	}
+}
+
 
 

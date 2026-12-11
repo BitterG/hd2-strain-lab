@@ -68,11 +68,13 @@ type App struct {
 	planetListState    ui.ListState
 
 	// Right console state
-	rightTab        int // 0=Variants, 1=Proxy
-	showCampaignCfg bool
-	effectQuery     string
-	effectGroup     string
-	effectListState ui.ListState
+	rightTab           int // 0=Variants, 1=Proxy
+	showCampaignCfg    bool
+	effectQuery        string
+	effectGroup        string
+	globalEffectMode   bool
+	stratagemSubFilter int // 0=全部, 1=秃鹫系列, 2=扩展常规, 3=官方原版, 4=任务专属
+	effectListState    ui.ListState
 
 	// Draft target being edited for selected planet(s)
 	draft          config.PlanetTarget
@@ -663,6 +665,44 @@ func (a *App) restoreAllNativeEffects() {
 	a.draft.DisabledNativeEffects = nil
 }
 
+func (a *App) toggleCustomGlobalEffect(eid int) error {
+	candidate := a.plan.Clone()
+	if idx := slices.Index(candidate.GlobalEffects, eid); idx >= 0 {
+		candidate.GlobalEffects = slices.Delete(candidate.GlobalEffects, idx, idx+1)
+	} else {
+		candidate.GlobalEffects = append(candidate.GlobalEffects, eid)
+		if di := slices.Index(candidate.DisabledGlobalEffects, eid); di >= 0 {
+			candidate.DisabledGlobalEffects = slices.Delete(candidate.DisabledGlobalEffects, di, di+1)
+		}
+	}
+	return a.commitPlan(candidate)
+}
+
+func (a *App) clearCustomGlobalEffects() error {
+	candidate := a.plan.Clone()
+	candidate.GlobalEffects = nil
+	return a.commitPlan(candidate)
+}
+
+func (a *App) hasSyntheticStratagemInPlan() bool {
+	for _, eid := range a.plan.GlobalEffects {
+		if catalog.IsSyntheticStratagemEffect(eid) {
+			return true
+		}
+	}
+	for _, t := range a.plan.Targets {
+		if !t.Enabled {
+			continue
+		}
+		for _, eid := range t.Effects {
+			if catalog.IsSyntheticStratagemEffect(eid) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (a *App) isGlobalEffectDisabled(eid int) bool {
 	return slices.Contains(a.plan.DisabledGlobalEffects, eid)
 }
@@ -939,6 +979,9 @@ func (a *App) commitPlan(candidate config.Plan) error {
 	if _, err := config.NormalizeTargets(candidate); err != nil {
 		return err
 	}
+	if _, err := config.NormalizeGlobalEffects(candidate); err != nil {
+		return err
+	}
 	if _, err := config.NormalizeDisabledGlobalEffects(candidate); err != nil {
 		return err
 	}
@@ -1033,6 +1076,9 @@ func (a *App) importPlanBytes(raw []byte) error {
 		}
 	}
 	if _, err := config.NormalizeTargets(p); err != nil {
+		return err
+	}
+	if _, err := config.NormalizeGlobalEffects(p); err != nil {
 		return err
 	}
 	if _, err := config.NormalizeDisabledGlobalEffects(p); err != nil {
@@ -1162,8 +1208,12 @@ func (a *App) filteredPlanets() []*catalog.Planet {
 
 func (a *App) filteredEffects() []catalog.Effect {
 	q := strings.TrimSpace(strings.ToLower(a.effectQuery))
-	sel := make(map[int]bool, len(a.draft.Effects))
-	for _, eid := range a.draft.Effects {
+	activeIDs := a.draft.Effects
+	if a.globalEffectMode {
+		activeIDs = a.plan.GlobalEffects
+	}
+	sel := make(map[int]bool, len(activeIDs))
+	for _, eid := range activeIDs {
 		sel[eid] = true
 	}
 
@@ -1180,12 +1230,33 @@ func (a *App) filteredEffects() []catalog.Effect {
 				continue
 			}
 		}
+		if a.effectGroup == "临时配发战备" && a.stratagemSubFilter != 0 {
+			switch a.stratagemSubFilter {
+			case 1: // 秃鹫系列
+				if eff.StratagemCategory != "buzzard" {
+					continue
+				}
+			case 2: // 扩展常规 (秃鹫 + 45 常规 + 20 特殊)
+				if !eff.Synthetic || eff.StratagemCategory == "mission" {
+					continue
+				}
+			case 3: // 官方原版
+				if eff.Synthetic {
+					continue
+				}
+			case 4: // 任务专属
+				if eff.StratagemCategory != "mission" {
+					continue
+				}
+			}
+		}
 		if q != "" {
 			idStr := strconv.Itoa(eff.ID)
 			matched := strings.Contains(strings.ToLower(eff.Name), q) ||
 				strings.Contains(strings.ToLower(eff.EnglishName), q) ||
 				strings.Contains(strings.ToLower(eff.Description), q) ||
 				strings.Contains(strings.ToLower(eff.Native), q) ||
+				strings.Contains(strings.ToLower(eff.CallInCode), q) ||
 				strings.Contains(idStr, q)
 			if !matched {
 				for _, al := range eff.Aliases {

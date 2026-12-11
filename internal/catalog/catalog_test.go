@@ -164,7 +164,7 @@ func TestWikiTranslationsPresent(t *testing.T) {
 		1426: "飞鹰掠过",
 		1427: "轨道彩纸秀",
 		1428: "轨道炮攻击",
-		1430: "超级地球武装部队重兵驻守",
+		1430: "腐蚀变种",
 		1431: "腐蚀变种",
 		1432: "毒瘴变种",
 		1433: "毒瘴变种",
@@ -220,8 +220,9 @@ func TestCatalogCategoriesAndCorrectedLabels(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadEmbedded failed: %v", err)
 	}
-	if len(g.Effects) != 317 {
-		t.Fatalf("expected 317 effects, got %d", len(g.Effects))
+	wantTotal := 317 + len(SyntheticStratagems())
+	if len(g.Effects) != wantTotal {
+		t.Fatalf("expected %d effects (317 official + %d synthetic), got %d", wantTotal, len(SyntheticStratagems()), len(g.Effects))
 	}
 
 	allowedGroups := map[string]bool{
@@ -269,8 +270,8 @@ func TestCatalogCategoriesAndCorrectedLabels(t *testing.T) {
 	if actualUnknownCount != len(expectedUnknown) {
 		t.Fatalf("expected %d effects in 未解效果, got %d", len(expectedUnknown), actualUnknownCount)
 	}
-	if strainCount != 16 || surgeCount != 16 {
-		t.Fatalf("expected 16 敌情与变种 and 16 兵种激增, got strain=%d surge=%d", strainCount, surgeCount)
+	if strainCount != 17 || surgeCount != 16 {
+		t.Fatalf("expected 17 敌情与变种 and 16 兵种激增, got strain=%d surge=%d", strainCount, surgeCount)
 	}
 
 	checks := []struct {
@@ -300,6 +301,8 @@ func TestCatalogCategoriesAndCorrectedLabels(t *testing.T) {
 		{1217, "空间站与战术行动", "民主空间站"},
 		{1336, "未解效果", "未解效果 #1336"},
 		{1429, "未解效果", "未解效果 #1429"},
+		{1430, "敌情与变种", "腐蚀变种"},
+		{1431, "敌情与变种", "腐蚀变种"},
 		{1432, "敌情与变种", "毒瘴变种"},
 		{1433, "敌情与变种", "毒瘴变种 (虫窝)"},
 		{1435, "配套星图词条", "机器人网络中队（配套词条）"},
@@ -313,6 +316,76 @@ func TestCatalogCategoriesAndCorrectedLabels(t *testing.T) {
 		if eff.GroupLabel != tc.group || eff.Name != tc.name {
 			t.Fatalf("effect #%d mismatch: got (%q, %q), want (%q, %q)", tc.id, eff.GroupLabel, eff.Name, tc.group, tc.name)
 		}
+	}
+}
+
+func TestSyntheticStratagemCatalogCompleteness(t *testing.T) {
+	syn := SyntheticStratagems()
+	if len(syn) != 100 {
+		t.Fatalf("expected 100 synthetic stratagems, got %d", len(syn))
+	}
+	seenEID := make(map[int]bool, len(syn))
+	seenItem := make(map[uint32]bool, len(syn))
+	seenMix := make(map[uint32]bool, len(syn))
+	byItem := make(map[uint32]SyntheticStratagem, len(syn))
+	for _, s := range syn {
+		if s.EffectID < 9001 || s.ItemID == 0 || s.MixID == 0 {
+			t.Fatalf("invalid synthetic stratagem row: %+v", s)
+		}
+		if seenEID[s.EffectID] || seenItem[s.ItemID] || seenMix[s.MixID] {
+			t.Fatalf("duplicate id in synthetic stratagems: %+v", s)
+		}
+		seenEID[s.EffectID] = true
+		seenItem[s.ItemID] = true
+		seenMix[s.MixID] = true
+		byItem[s.ItemID] = s
+		if !IsSyntheticStratagemEffect(s.EffectID) {
+			t.Fatalf("IsSyntheticStratagemEffect(%d) = false", s.EffectID)
+		}
+	}
+
+	// Verify all 5 completed Buzzard strikes with codes
+	buzzards := map[uint32]string{
+		1595311067: "↑←↓→←↓",
+		4057060964: "↑←↓↓←→",
+		2428534546: "↑←↓↓↑↑",
+		4092289539: "↑←→→↑↓",
+		843717858:  "↑←←→↓↓",
+	}
+	for iid, wantCode := range buzzards {
+		s, ok := byItem[iid]
+		if !ok {
+			t.Fatalf("missing Buzzard stratagem itemId %d", iid)
+		}
+		if s.Code != wantCode || s.MixID != iid || s.Category != "buzzard" {
+			t.Fatalf("unexpected Buzzard row %+v (want code=%q mixId=%d)", s, wantCode, iid)
+		}
+	}
+
+	// Verify key live cat-10 stratagems retain their official mixIds
+	cat10Checks := map[uint32]uint32{
+		1238358532: 700547364,  // Eagle Airstrike
+		2002187052: 2437239365, // Bastion Mk XVI
+		1119259337: 1382081790, // DI-2 Shield Piercer
+		2028427002: 2587822579, // BOM-30 Stone Burner
+	}
+	for iid, wantMix := range cat10Checks {
+		s, ok := byItem[iid]
+		if !ok {
+			t.Fatalf("missing cat-10 stratagem itemId %d", iid)
+		}
+		if s.MixID != wantMix {
+			t.Fatalf("stratagem %d mixId=%d, want official %d", iid, s.MixID, wantMix)
+		}
+	}
+
+	g, err := LoadEmbedded()
+	if err != nil {
+		t.Fatalf("LoadEmbedded failed: %v", err)
+	}
+	eff9001, ok := g.EffectsByID[9001]
+	if !ok || !eff9001.Synthetic || eff9001.EffectType != 32 || eff9001.GroupLabel != "临时配发战备" {
+		t.Fatalf("unexpected embedded #9001 effect: ok=%v %+v", ok, eff9001)
 	}
 }
 

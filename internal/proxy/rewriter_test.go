@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"hd2-strain-lab/assets"
+	"hd2-strain-lab/internal/catalog"
 	"hd2-strain-lab/internal/config"
 )
 
@@ -837,5 +838,117 @@ func TestRewriteStatusCyberSquadronPairAndGlobalDisable(t *testing.T) {
 	pIndices, _ := asSlice(ge0["planetIndices"])
 	if len(pIndices) != 2 {
 		t.Fatalf("expected globalEvent planetIndices [110, 198], got %v", pIndices)
+	}
+}
+
+func TestRewriteProgressionItemsAndSyntheticEffects(t *testing.T) {
+	syn := catalog.SyntheticStratagems()
+	// Live-like /api/Progression/items with Eagle Airstrike (itemId 1238358532, mixId 700547364)
+	itemsRaw := []byte(`[
+		{"itemId":1238358532,"parentId":2474408748,"mixId":700547364,"isConsumable":true,"requiredLevel":0,"progressionCategory":10,"tags":[1342306118],"requiredItems":[],"buyPrice":[],"sellPrice":[]}
+	]`)
+	patchedItems, addedItems, err := RewriteProgressionItems(itemsRaw, syn)
+	if err != nil {
+		t.Fatalf("RewriteProgressionItems failed: %v", err)
+	}
+	// 100 total - 1 already present (700547364) = 99 appended in this minimal fixture
+	if addedItems != 99 {
+		t.Fatalf("expected 99 items added (Eagle Airstrike 700547364 skipped), got %d", addedItems)
+	}
+	if bytes.Contains(patchedItems, []byte("e+")) || bytes.Contains(patchedItems, []byte("E+")) {
+		t.Fatalf("unexpected scientific notation in rewritten items JSON")
+	}
+	var itemRows []map[string]any
+	dec := json.NewDecoder(bytes.NewReader(patchedItems))
+	dec.UseNumber()
+	if err := dec.Decode(&itemRows); err != nil {
+		t.Fatalf("decode rewritten items failed: %v", err)
+	}
+	foundBuzzard := false
+	eagleCount := 0
+	for _, r := range itemRows {
+		mid, _ := asUint32(r["mixId"])
+		iid, _ := asUint32(r["itemId"])
+		if mid == 700547364 {
+			eagleCount++
+		}
+		if mid == 4092289539 && iid == 4092289539 {
+			cat, _ := asInt(r["progressionCategory"])
+			if cat != 10 {
+				t.Fatalf("expected Buzzard row progressionCategory=10, got %d", cat)
+			}
+			foundBuzzard = true
+		}
+	}
+	if !foundBuzzard || eagleCount != 1 {
+		t.Fatalf("expected Buzzard 4092289539 cloned and Eagle 700547364 untouched (foundBuzzard=%v eagleCount=%d)", foundBuzzard, eagleCount)
+	}
+
+	// Synthetic GalacticWarEffects injection
+	gweRaw := []byte(`[{"id":1127,"gameplayEffectId32":0,"effectType":32,"flags":0,"valueTypes":[4,1],"values":[1982351727,0]}]`)
+	patchedGWE, addedGWE, err := InjectSyntheticStratagemEffects(gweRaw, syn)
+	if err != nil {
+		t.Fatalf("InjectSyntheticStratagemEffects failed: %v", err)
+	}
+	if addedGWE != len(syn) {
+		t.Fatalf("expected %d synthetic GWE rows added, got %d", len(syn), addedGWE)
+	}
+	var gweRows []map[string]any
+	decG := json.NewDecoder(bytes.NewReader(patchedGWE))
+	decG.UseNumber()
+	if err := decG.Decode(&gweRows); err != nil {
+		t.Fatalf("decode rewritten GWE failed: %v", err)
+	}
+	gweByID := make(map[int]map[string]any, len(gweRows))
+	for _, r := range gweRows {
+		if id, ok := asInt(r["id"]); ok {
+			gweByID[id] = r
+		}
+	}
+	r9001 := gweByID[9001]
+	if r9001 == nil {
+		t.Fatalf("expected #9001 in rewritten GWE")
+	}
+	et, _ := asInt(r9001["effectType"])
+	fl, _ := asInt(r9001["flags"])
+	vals, _ := asSlice(r9001["values"])
+	v0, _ := asUint32(vals[0])
+	if et != 32 || fl != 0 || v0 != 1595311067 {
+		t.Fatalf("unexpected #9001 GWE row: %+v", r9001)
+	}
+
+	// Status rewrite: allow synthetic #9001 (per-planet) & #9003 (global) even when AllowAllEffects=false
+	statusRaw := []byte(`{
+		"warId": 801,
+		"planetStatus": [{"index": 1, "owner": 2}, {"index": 78, "owner": 2}],
+		"planetActiveEffects": [],
+		"campaigns": []
+	}`)
+	plan := config.Plan{
+		Schema:        2,
+		GlobalEffects: []int{9003},
+		Targets: []config.PlanetTarget{
+			{Planet: 78, Enabled: true, Effects: []int{9001}},
+		},
+	}
+	ctx := &RewriteContext{
+		AllowedEffects:  map[int]bool{1127: true}, // Only official ID in AllowedEffects
+		AllowAllEffects: false,
+		CampaignIDs:     make(map[int]int),
+		DefenseStates:   make(map[int]DefenseState),
+	}
+	outSt, sumSt, err := RewriteStatus(statusRaw, plan, ctx)
+	if err != nil {
+		t.Fatalf("RewriteStatus with synthetic stratagems failed: %v", err)
+	}
+	if sumSt.EffectsAdded != 3 { // #9003 on planets 1 & 78 + #9001 on planet 78
+		t.Fatalf("expected 3 effects added, got %+v", sumSt)
+	}
+	var stDoc map[string]any
+	if err := json.Unmarshal(outSt, &stDoc); err != nil {
+		t.Fatal(err)
+	}
+	if !hasPlanetEffect(stDoc, 1, 9003) || !hasPlanetEffect(stDoc, 78, 9003) || !hasPlanetEffect(stDoc, 78, 9001) || hasPlanetEffect(stDoc, 1, 9001) {
+		t.Fatalf("unexpected planetActiveEffects: %v", stDoc["planetActiveEffects"])
 	}
 }

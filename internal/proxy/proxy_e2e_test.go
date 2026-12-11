@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"hd2-strain-lab/assets"
+	"hd2-strain-lab/internal/catalog"
 	"hd2-strain-lab/internal/certs"
 	"hd2-strain-lab/internal/config"
 )
@@ -249,8 +250,9 @@ func TestProxyE2EGalacticWarEffectsRewrite(t *testing.T) {
 	if err := json.Unmarshal(body, &rows); err != nil {
 		t.Fatalf("invalid rewritten GalacticWarEffects JSON: %v", err)
 	}
-	if len(rows) != 1 || int(rows[0]["values"].([]any)[1].(float64)) != 500 {
-		t.Fatalf("expected rewritten values[1]=500, got %s", string(body))
+	wantRows := 1 + len(catalog.SyntheticStratagems())
+	if len(rows) != wantRows || int(rows[0]["values"].([]any)[1].(float64)) != 500 {
+		t.Fatalf("expected %d rows with rows[0].values[1]=500, got len=%d body=%s", wantRows, len(rows), string(body[:min(len(body), 300)]))
 	}
 	if srv.Stats().EffectsRewrites != 1 {
 		t.Fatalf("expected EffectsRewrites=1, got %d", srv.Stats().EffectsRewrites)
@@ -922,5 +924,127 @@ func TestProxyE2EGameClientPollingAndLocalStatusCache(t *testing.T) {
 	_, _ = getJSON("/api/WarSeason/801/Status")
 	if upstreamStatusHits != 3 {
 		t.Fatalf("expected 300s official mode to bypass local Status cache (upstream=3), got %d", upstreamStatusHits)
+	}
+}
+
+func TestProxyE2EFullTemporaryStratagemsThreeEndpointChain(t *testing.T) {
+	profileDir := t.TempDir()
+	cm, err := certs.NewManager(profileDir)
+	if err != nil {
+		t.Fatalf("NewManager failed: %v", err)
+	}
+
+	upCert, upPool := makeUpstreamTestCert(t)
+	upstream := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/Progression/items":
+			_, _ = w.Write([]byte(`[
+				{"itemId":1238358532,"parentId":2474408748,"mixId":700547364,"isConsumable":true,"requiredLevel":0,"progressionCategory":10,"tags":[1342306118],"requiredItems":[],"buyPrice":[],"sellPrice":[]}
+			]`))
+		case "/api/WarSeason/GalacticWarEffects":
+			_, _ = w.Write([]byte(`[{"id":1127,"gameplayEffectId32":0,"effectType":32,"flags":0,"valueTypes":[4,1],"values":[1982351727,0]}]`))
+		case "/api/WarSeason/801/Status":
+			_, _ = w.Write([]byte(`{"warId":801,"time":100,"planetStatus":[{"index":1,"owner":2},{"index":78,"owner":2}],"planetActiveEffects":[],"campaigns":[]}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	upstream.TLS = &tls.Config{Certificates: []tls.Certificate{upCert}}
+	upstream.StartTLS()
+	defer upstream.Close()
+
+	plan := config.Plan{
+		Schema:        2,
+		GlobalEffects: []int{9003}, // Buzzard Mini-Nuke across all planets
+		Targets: []config.PlanetTarget{
+			{Planet: 78, Enabled: true, Effects: []int{9001}}, // Buzzard Pursuit Missile on #78
+		},
+	}
+	srv := NewServer(cm, plan, config.DefaultSettings(), nil, nil)
+	srv.testUpstreamAddr = strings.TrimPrefix(upstream.URL, "https://")
+	srv.testRootCAs = upPool
+
+	port, err := srv.Start()
+	if err != nil {
+		t.Fatalf("proxy Start failed: %v", err)
+	}
+	defer srv.Stop()
+
+	caBytes, err := os.ReadFile(cm.CACertPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	clientPool := x509.NewCertPool()
+	clientPool.AppendCertsFromPEM(caBytes)
+	proxyURL, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", port))
+	client := &http.Client{
+		Transport: &http.Transport{
+			Proxy:           http.ProxyURL(proxyURL),
+			TLSClientConfig: &tls.Config{RootCAs: clientPool},
+		},
+		Timeout: 10 * time.Second,
+	}
+
+	// 1. Login: GET /api/Progression/items registers Buzzards & missing stratagems without duplicating Eagle Airstrike
+	respItems, err := client.Get("https://" + certs.TargetHost + "/api/Progression/items")
+	if err != nil {
+		t.Fatalf("GET /api/Progression/items failed: %v", err)
+	}
+	itemsBody, _ := io.ReadAll(respItems.Body)
+	_ = respItems.Body.Close()
+	if !strings.Contains(string(itemsBody), `"mixId":1595311067`) || !strings.Contains(string(itemsBody), `"mixId":2428534546`) {
+		t.Fatalf("expected Buzzard mixIds registered in /api/Progression/items")
+	}
+
+	// 2. Login: GET /api/WarSeason/GalacticWarEffects injects all 100 synthetic type32 definitions
+	respGWE, err := client.Get("https://" + certs.TargetHost + "/api/WarSeason/GalacticWarEffects")
+	if err != nil {
+		t.Fatalf("GET /api/WarSeason/GalacticWarEffects failed: %v", err)
+	}
+	gweBody, _ := io.ReadAll(respGWE.Body)
+	_ = respGWE.Body.Close()
+	if !strings.Contains(string(gweBody), `"id":9001`) || !strings.Contains(string(gweBody), `"values":[700547364,0]`) {
+		t.Fatalf("expected synthetic #9001 and Eagle Airstrike mixId 700547364 in /GalacticWarEffects")
+	}
+
+	stStats := srv.Stats()
+	if !stStats.ItemsCatalogReady || !stStats.EffectsCatalogReady || stStats.ProgItemsRewrites != 1 {
+		t.Fatalf("expected ItemsCatalogReady & EffectsCatalogReady true, got %+v", stStats)
+	}
+
+	// 3. Status poll delivers #9001 to #78 and #9003 globally
+	respSt1, err := client.Get("https://" + certs.TargetHost + "/api/WarSeason/801/Status")
+	if err != nil {
+		t.Fatalf("GET /Status #1 failed: %v", err)
+	}
+	stBody1, _ := io.ReadAll(respSt1.Body)
+	_ = respSt1.Body.Close()
+	var stDoc1 map[string]any
+	if err := json.Unmarshal(stBody1, &stDoc1); err != nil {
+		t.Fatal(err)
+	}
+	if !hasPlanetEffect(stDoc1, 1, 9003) || !hasPlanetEffect(stDoc1, 78, 9003) || !hasPlanetEffect(stDoc1, 78, 9001) {
+		t.Fatalf("expected #9003 global and #9001 on planet 78, got %v", stDoc1["planetActiveEffects"])
+	}
+
+	// 4. Hot-reload: swap to #9002 on next Status poll without refetching items/GalacticWarEffects
+	plan2 := config.Plan{
+		Schema:        2,
+		GlobalEffects: []int{9002}, // Buzzard Heavy Strafing Run
+	}
+	srv.UpdatePlan(plan2)
+	respSt2, err := client.Get("https://" + certs.TargetHost + "/api/WarSeason/801/Status")
+	if err != nil {
+		t.Fatalf("GET /Status #2 failed: %v", err)
+	}
+	stBody2, _ := io.ReadAll(respSt2.Body)
+	_ = respSt2.Body.Close()
+	var stDoc2 map[string]any
+	if err := json.Unmarshal(stBody2, &stDoc2); err != nil {
+		t.Fatal(err)
+	}
+	if !hasPlanetEffect(stDoc2, 1, 9002) || !hasPlanetEffect(stDoc2, 78, 9002) || hasPlanetEffect(stDoc2, 78, 9001) {
+		t.Fatalf("expected hot-reloaded #9002 globally without #9001, got %v", stDoc2["planetActiveEffects"])
 	}
 }

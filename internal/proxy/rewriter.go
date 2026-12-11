@@ -84,6 +84,43 @@ func asInt(v any) (int, bool) {
 	}
 }
 
+func asUint32(v any) (uint32, bool) {
+	switch x := v.(type) {
+	case json.Number:
+		if u, err := strconv.ParseUint(x.String(), 10, 32); err == nil {
+			return uint32(u), true
+		}
+		if f, err := strconv.ParseFloat(x.String(), 64); err == nil && !math.IsNaN(f) && !math.IsInf(f, 0) && math.Trunc(f) == f && f >= 0 && f <= math.MaxUint32 {
+			return uint32(f), true
+		}
+		return 0, false
+	case float64:
+		if !math.IsNaN(x) && !math.IsInf(x, 0) && math.Trunc(x) == x && x >= 0 && x <= math.MaxUint32 {
+			return uint32(x), true
+		}
+		return 0, false
+	case int:
+		if x >= 0 && int64(x) <= math.MaxUint32 {
+			return uint32(x), true
+		}
+		return 0, false
+	case int64:
+		if x >= 0 && x <= math.MaxUint32 {
+			return uint32(x), true
+		}
+		return 0, false
+	case uint32:
+		return x, true
+	case uint64:
+		if x <= math.MaxUint32 {
+			return uint32(x), true
+		}
+		return 0, false
+	default:
+		return 0, false
+	}
+}
+
 func asFloat(v any) (float64, bool) {
 	switch x := v.(type) {
 	case json.Number:
@@ -137,12 +174,13 @@ type DefenseState struct {
 }
 
 type RewriteContext struct {
-	AllowedEffects  map[int]bool
-	EffectTypes     map[int]int
-	AllowAllEffects bool
-	RegionReference map[string]any
-	CampaignIDs     map[int]int
-	DefenseStates   map[int]DefenseState
+	AllowedEffects            map[int]bool
+	EffectTypes               map[int]int
+	AllowAllEffects           bool
+	DisableExtendedStratagems bool
+	RegionReference           map[string]any
+	CampaignIDs               map[int]int
+	DefenseStates             map[int]DefenseState
 }
 
 type RewriteSummary struct {
@@ -160,11 +198,15 @@ func RewriteStatus(raw []byte, plan config.Plan, ctx *RewriteContext) ([]byte, R
 	if err != nil {
 		return raw, summary, err
 	}
+	globalAddedList, err := config.NormalizeGlobalEffects(plan)
+	if err != nil {
+		return raw, summary, err
+	}
 	disabledGlobalList, err := config.NormalizeDisabledGlobalEffects(plan)
 	if err != nil {
 		return raw, summary, err
 	}
-	if len(targets) == 0 && len(disabledGlobalList) == 0 {
+	if len(targets) == 0 && len(disabledGlobalList) == 0 && len(globalAddedList) == 0 {
 		if ctx != nil {
 			clear(ctx.CampaignIDs)
 			clear(ctx.DefenseStates)
@@ -218,6 +260,34 @@ func RewriteStatus(raw []byte, plan config.Plan, ctx *RewriteContext) ([]byte, R
 		}
 	}
 
+	isEffectAllowed := func(eid int) bool {
+		if ctx == nil || ctx.AllowAllEffects || len(ctx.AllowedEffects) == 0 {
+			return true
+		}
+		if ctx.AllowedEffects[eid] {
+			return true
+		}
+		if !ctx.DisableExtendedStratagems && catalog.IsSyntheticStratagemEffect(eid) {
+			return true
+		}
+		return false
+	}
+
+	filteredGlobalAdded := make([]int, 0, len(globalAddedList))
+	if len(globalAddedList) > 0 {
+		skippedGlobal := 0
+		for _, eid := range globalAddedList {
+			if isEffectAllowed(eid) {
+				filteredGlobalAdded = append(filteredGlobalAdded, eid)
+			} else {
+				skippedGlobal++
+			}
+		}
+		if skippedGlobal > 0 {
+			summary.Notes = append(summary.Notes, fmt.Sprintf("全星系配发跳过 %d 个当前目录不支持的效果", skippedGlobal))
+		}
+	}
+
 	// Filter targets to known planets & allowed effects
 	activeTargets := make([]config.PlanetTarget, 0, len(targets))
 	for _, t := range targets {
@@ -225,11 +295,11 @@ func RewriteStatus(raw []byte, plan config.Plan, ctx *RewriteContext) ([]byte, R
 			summary.Notes = append(summary.Notes, fmt.Sprintf("战况缺少星球 #%d", t.Planet))
 			continue
 		}
-		if !ctx.AllowAllEffects && len(ctx.AllowedEffects) > 0 {
+		if ctx != nil && !ctx.AllowAllEffects && len(ctx.AllowedEffects) > 0 {
 			filtered := make([]int, 0, len(t.Effects))
 			skipped := 0
 			for _, eid := range t.Effects {
-				if ctx.AllowedEffects[eid] {
+				if isEffectAllowed(eid) {
 					filtered = append(filtered, eid)
 				} else {
 					skipped++
@@ -248,7 +318,7 @@ func RewriteStatus(raw []byte, plan config.Plan, ctx *RewriteContext) ([]byte, R
 			if !hasTag && !hasPres {
 				continue
 			}
-			allowedPair := ctx.AllowAllEffects || (len(ctx.AllowedEffects) == 0) ||
+			allowedPair := ctx == nil || ctx.AllowAllEffects || (len(ctx.AllowedEffects) == 0) ||
 				(ctx.AllowedEffects[tag] && ctx.AllowedEffects[pres] &&
 					(len(ctx.EffectTypes) == 0 || (ctx.EffectTypes[tag] == 40 && ctx.EffectTypes[pres] == 71)))
 			if allowedPair {
@@ -262,7 +332,7 @@ func RewriteStatus(raw []byte, plan config.Plan, ctx *RewriteContext) ([]byte, R
 		}
 		activeTargets = append(activeTargets, t)
 	}
-	if len(activeTargets) == 0 && len(disabledGlobal) == 0 {
+	if len(activeTargets) == 0 && len(disabledGlobal) == 0 && len(filteredGlobalAdded) == 0 {
 		if ctx != nil {
 			clear(ctx.CampaignIDs)
 			clear(ctx.DefenseStates)
@@ -474,8 +544,27 @@ func RewriteStatus(raw []byte, plan config.Plan, ctx *RewriteContext) ([]byte, R
 		}
 	}
 
-	// Add effects
+	// Add galaxy-wide custom effects (respecting per-planet disabled overrides)
 	var addedEntries []any
+	if len(filteredGlobalAdded) > 0 {
+		for _, pid := range knownPlanetIDs {
+			for _, eid := range filteredGlobalAdded {
+				k := pairKey{pid, eid}
+				if disabledPairs[k] || disabledGlobal[eid] || existingPairs[k] {
+					continue
+				}
+				existingPairs[k] = true
+				addedEntries = append(addedEntries, map[string]any{
+					"index":            pid,
+					"galacticEffectId": eid,
+				})
+				summary.EffectsAdded++
+				summary.ChangedCount++
+			}
+		}
+	}
+
+	// Add per-planet effects
 	for _, t := range activeTargets {
 		for _, eid := range t.Effects {
 			k := pairKey{t.Planet, eid}
@@ -1123,6 +1212,213 @@ func RewriteEffects(raw []byte, plan config.Plan) ([]byte, int, error) {
 		return raw, 0, err
 	}
 	return outBytes, changed, nil
+}
+
+const (
+	// StratagemProgressionCategory is progressionCategory 10 (stratagem item rows in /api/Progression/items).
+	StratagemProgressionCategory = 10
+	// DefaultStratagemTemplateItemID is EAGLE AIRSTRIKE (0x49CFDA04), preferred cat 10 template for cloning.
+	DefaultStratagemTemplateItemID uint32 = 1238358532
+
+	// Canonical WEAPONS EXPERIMENTATION hashes used by live type 32 GalacticWarEffects entries.
+	weaponsExpNameHash      uint32 = 1181673243
+	weaponsExpLongDescHash  uint32 = 1569800370
+	weaponsExpShortDescHash uint32 = 2151089975
+)
+
+// RewriteProgressionItems appends cat-10 stratagem catalog entries into GET /api/Progression/items
+// for any extended stratagem whose mixId is not already present, without touching player inventory.
+func RewriteProgressionItems(raw []byte, stratagems []catalog.SyntheticStratagem) ([]byte, int, error) {
+	if len(stratagems) == 0 {
+		return raw, 0, nil
+	}
+	doc, err := decodeJSONAny(raw)
+	if err != nil {
+		return raw, 0, fmt.Errorf("物品目录 JSON 解析失败: %w", err)
+	}
+	copied := deepCopyJSON(doc)
+	var rows []any
+	var wrapper map[string]any
+	isWrapped := false
+	if m, ok := asMap(copied); ok {
+		var okRows bool
+		rows, okRows = asSlice(m["items"])
+		if !okRows {
+			return raw, 0, nil
+		}
+		wrapper = m
+		isWrapped = true
+	} else {
+		var okRows bool
+		rows, okRows = asSlice(copied)
+		if !okRows {
+			return raw, 0, fmt.Errorf("物品目录结构不兼容")
+		}
+	}
+
+	existingMixIDs := make(map[uint32]bool, len(rows))
+	var template map[string]any
+	bestRank := -1
+	for _, r := range rows {
+		rm, ok := asMap(r)
+		if !ok {
+			continue
+		}
+		if mixID, okM := asUint32(rm["mixId"]); okM && mixID > 0 {
+			existingMixIDs[mixID] = true
+		}
+		cat, okCat := asInt(rm["progressionCategory"])
+		if !okCat || cat != StratagemProgressionCategory {
+			continue
+		}
+		itemID, okItem := asUint32(rm["itemId"])
+		mixID, okMix := asUint32(rm["mixId"])
+		if !okItem || itemID == 0 || !okMix || mixID == 0 {
+			continue
+		}
+		rank := 0
+		if itemID == DefaultStratagemTemplateItemID {
+			rank += 100
+		}
+		if cons, okC := rm["isConsumable"].(bool); okC && cons {
+			rank += 10
+		}
+		if lvl, okL := asInt(rm["requiredLevel"]); okL && lvl == 0 {
+			if bp, okBP := asSlice(rm["buyPrice"]); okBP && len(bp) == 0 {
+				rank += 5
+			}
+		}
+		if rank > bestRank {
+			bestRank = rank
+			template = rm
+		}
+	}
+
+	needed := make([]catalog.SyntheticStratagem, 0, len(stratagems))
+	seenNewMix := make(map[uint32]bool)
+	for _, s := range stratagems {
+		if s.ItemID == 0 || s.MixID == 0 {
+			continue
+		}
+		if existingMixIDs[s.MixID] || seenNewMix[s.MixID] {
+			continue
+		}
+		seenNewMix[s.MixID] = true
+		needed = append(needed, s)
+	}
+	if len(needed) == 0 {
+		return raw, 0, nil
+	}
+
+	if template == nil {
+		template = map[string]any{
+			"itemId":              uint32(0),
+			"mixId":               uint32(0),
+			"isConsumable":        true,
+			"requiredLevel":       0,
+			"progressionCategory": StratagemProgressionCategory,
+			"tags":                []any{},
+			"requiredItems":       []any{},
+			"buyPrice":            []any{},
+			"sellPrice":           []any{},
+		}
+	}
+
+	for _, s := range needed {
+		row := deepCopyJSON(template).(map[string]any)
+		row["itemId"] = s.ItemID
+		row["mixId"] = s.MixID
+		rows = append(rows, row)
+	}
+
+	var outBytes []byte
+	if isWrapped {
+		wrapper["items"] = rows
+		outBytes, err = json.Marshal(wrapper)
+	} else {
+		outBytes, err = json.Marshal(rows)
+	}
+	if err != nil {
+		return raw, 0, err
+	}
+	return outBytes, len(needed), nil
+}
+
+// InjectSyntheticStratagemEffects appends synthetic effectType=32 entries (#9001..#9100)
+// into GET /api/WarSeason/GalacticWarEffects so every callable stratagem can be dispatched
+// via Status planetActiveEffects (with 15s in-game hot-reload).
+func InjectSyntheticStratagemEffects(raw []byte, stratagems []catalog.SyntheticStratagem) ([]byte, int, error) {
+	if len(stratagems) == 0 {
+		return raw, 0, nil
+	}
+	doc, err := decodeJSONAny(raw)
+	if err != nil {
+		return raw, 0, fmt.Errorf("效果目录 JSON 解析失败: %w", err)
+	}
+	copied := deepCopyJSON(doc)
+	var rows []any
+	var wrapper map[string]any
+	isWrapped := false
+	if m, ok := asMap(copied); ok {
+		var okRows bool
+		rows, okRows = asSlice(m["galacticEffects"])
+		if !okRows {
+			return raw, 0, nil
+		}
+		wrapper = m
+		isWrapped = true
+	} else {
+		var okRows bool
+		rows, okRows = asSlice(copied)
+		if !okRows {
+			return raw, 0, fmt.Errorf("效果目录结构不兼容")
+		}
+	}
+
+	existingIDs := make(map[int]bool, len(rows))
+	for _, r := range rows {
+		if rm, ok := asMap(r); ok {
+			if id, okID := asInt(rm["id"]); okID && id > 0 {
+				existingIDs[id] = true
+			}
+		}
+	}
+
+	added := 0
+	for _, s := range stratagems {
+		if s.EffectID <= 0 || s.MixID == 0 || existingIDs[s.EffectID] {
+			continue
+		}
+		existingIDs[s.EffectID] = true
+		rows = append(rows, map[string]any{
+			"id":                           s.EffectID,
+			"gameplayEffectId32":           0,
+			"effectType":                   32,
+			"flags":                        0,
+			"nameHash":                     weaponsExpNameHash,
+			"descriptionFluffHash":         0,
+			"descriptionGamePlayLongHash":  weaponsExpLongDescHash,
+			"descriptionGamePlayShortHash": weaponsExpShortDescHash,
+			"valueTypes":                   []int{4, 1},
+			"values":                       []uint32{s.MixID, 0},
+		})
+		added++
+	}
+	if added == 0 {
+		return raw, 0, nil
+	}
+
+	var outBytes []byte
+	if isWrapped {
+		wrapper["galacticEffects"] = rows
+		outBytes, err = json.Marshal(wrapper)
+	} else {
+		outBytes, err = json.Marshal(rows)
+	}
+	if err != nil {
+		return raw, 0, err
+	}
+	return outBytes, added, nil
 }
 
 // GalacticWarStatusPollID32 is MurmurHash64A("GalacticWarStatus", 0) >> 32 in

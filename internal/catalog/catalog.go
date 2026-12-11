@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"hd2-strain-lab/assets"
@@ -41,17 +42,85 @@ func FactionNameZH(f int) string {
 }
 
 type Effect struct {
-	ID           int      `json:"id"`
-	EffectType   int      `json:"effectType"`
+	ID                int      `json:"id"`
+	EffectType        int      `json:"effectType"`
+	Name              string   `json:"name"`
+	EnglishName       string   `json:"englishName"`
+	Native            string   `json:"native"`
+	Description       string   `json:"description"`
+	GroupKey          string   `json:"groupKey"`
+	GroupLabel        string   `json:"groupLabel"`
+	Aliases           []string `json:"aliases"`
+	RefNote           string   `json:"reference_note"`
+	Experimental      bool     `json:"experimental"`
+	Synthetic         bool     `json:"synthetic,omitempty"`
+	CallInCode        string   `json:"code,omitempty"`
+	StratagemCategory string   `json:"stratagemCategory,omitempty"`
+}
+
+// SyntheticStratagem describes an extended temporary stratagem (#9001..#9100)
+// synthesized into /api/WarSeason/GalacticWarEffects (and /api/Progression/items when absent).
+type SyntheticStratagem struct {
+	EffectID     int      `json:"effectId"`
+	ItemID       uint32   `json:"itemId"`
+	MixID        uint32   `json:"mixId"`
 	Name         string   `json:"name"`
 	EnglishName  string   `json:"englishName"`
-	Native       string   `json:"native"`
-	Description  string   `json:"description"`
-	GroupKey     string   `json:"groupKey"`
-	GroupLabel   string   `json:"groupLabel"`
-	Aliases      []string `json:"aliases"`
-	RefNote      string   `json:"reference_note"`
-	Experimental bool     `json:"experimental"`
+	InternalName string   `json:"internalName"`
+	Code         string   `json:"code,omitempty"`
+	Category     string   `json:"category,omitempty"`
+	Description  string   `json:"description,omitempty"`
+	Aliases      []string `json:"aliases,omitempty"`
+}
+
+type stratagemsCatalogFile struct {
+	Source     string               `json:"source"`
+	Stratagems []SyntheticStratagem `json:"stratagems"`
+}
+
+var (
+	syntheticStratOnce   sync.Once
+	syntheticStratList   []SyntheticStratagem
+	syntheticStratByEID  map[int]SyntheticStratagem
+)
+
+func loadSyntheticStratagems() {
+	syntheticStratOnce.Do(func() {
+		var file stratagemsCatalogFile
+		if err := json.Unmarshal(assets.StratagemsJSON, &file); err != nil {
+			syntheticStratByEID = make(map[int]SyntheticStratagem)
+			return
+		}
+		syntheticStratList = file.Stratagems
+		syntheticStratByEID = make(map[int]SyntheticStratagem, len(file.Stratagems))
+		for _, s := range file.Stratagems {
+			if s.EffectID > 0 {
+				syntheticStratByEID[s.EffectID] = s
+			}
+		}
+	})
+}
+
+// SyntheticStratagems returns a copy of all extended temporary stratagem definitions.
+func SyntheticStratagems() []SyntheticStratagem {
+	loadSyntheticStratagems()
+	out := make([]SyntheticStratagem, len(syntheticStratList))
+	copy(out, syntheticStratList)
+	return out
+}
+
+// SyntheticStratagemByEffectID looks up an extended temporary stratagem by synthetic GalacticWarEffects ID.
+func SyntheticStratagemByEffectID(eid int) (SyntheticStratagem, bool) {
+	loadSyntheticStratagems()
+	s, ok := syntheticStratByEID[eid]
+	return s, ok
+}
+
+// IsSyntheticStratagemEffect reports whether eid is a built-in synthetic temporary stratagem effect ID.
+func IsSyntheticStratagemEffect(eid int) bool {
+	loadSyntheticStratagems()
+	_, ok := syntheticStratByEID[eid]
+	return ok
 }
 
 // PlanetRegion represents a city or megafactory sector on a planet.
@@ -607,15 +676,36 @@ func buildGalaxyData(warInfoRaw, statusRaw []byte, sourceNote string) (*GalaxyDa
 		return nil, fmt.Errorf("解析 Status 失败: %w", err)
 	}
 
+	synStrats := SyntheticStratagems()
+	allEffects := make([]Effect, 0, len(wc.Effects)+len(synStrats))
+	allEffects = append(allEffects, wc.Effects...)
+	for _, s := range synStrats {
+		allEffects = append(allEffects, Effect{
+			ID:                s.EffectID,
+			EffectType:        32,
+			Name:              s.Name,
+			EnglishName:       s.EnglishName,
+			Native:            "WEAPONS EXPERIMENTATION",
+			Description:       s.Description,
+			GroupKey:          "stratagems",
+			GroupLabel:        "临时配发战备",
+			Aliases:           slices.Clone(s.Aliases),
+			Experimental:      true,
+			Synthetic:         true,
+			CallInCode:        s.Code,
+			StratagemCategory: s.Category,
+		})
+	}
+
 	g := &GalaxyData{
 		WarID:                st.WarID,
 		StatusTime:           st.Time,
 		PlanetsByID:          make(map[int]*Planet),
 		SectorsByName:        make(map[string]*SectorInfo),
-		Effects:              wc.Effects,
-		EffectsByID:          make(map[int]Effect, len(wc.Effects)),
-		LiveEffectValues:     make(map[int][2]int, len(wc.Effects)),
-		LiveEffectValueTypes: make(map[int][2]int, len(wc.Effects)),
+		Effects:              allEffects,
+		EffectsByID:          make(map[int]Effect, len(allEffects)),
+		LiveEffectValues:     make(map[int][2]int, len(allEffects)),
+		LiveEffectValueTypes: make(map[int][2]int, len(allEffects)),
 		regionMeta:           make(map[uint64]regionMetaEntry, len(pm.Regions)),
 		LastUpdatedAt:        time.Now(),
 		LiveSourceNote:       sourceNote,
@@ -630,7 +720,7 @@ func buildGalaxyData(warInfoRaw, statusRaw []byte, sourceNote string) (*GalaxyDa
 	}
 
 	groupSeen := make(map[string]bool)
-	for _, eff := range wc.Effects {
+	for _, eff := range allEffects {
 		g.EffectsByID[eff.ID] = eff
 		lbl := eff.GroupLabel
 		if lbl == "" {

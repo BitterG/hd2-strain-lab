@@ -69,6 +69,7 @@ func (t PlanetTarget) Clone() PlanetTarget {
 type Plan struct {
 	Schema                int            `json:"schema"`
 	Targets               []PlanetTarget `json:"targets"`
+	GlobalEffects         []int          `json:"global_effects,omitempty"`
 	DisabledGlobalEffects []int          `json:"disabled_global_effects,omitempty"`
 	EffectValueOverrides  map[int]int    `json:"effect_value_overrides,omitempty"`
 }
@@ -77,6 +78,7 @@ type Plan struct {
 func (p Plan) Clone() Plan {
 	cp := Plan{
 		Schema:                p.Schema,
+		GlobalEffects:         slices.Clone(p.GlobalEffects),
 		DisabledGlobalEffects: slices.Clone(p.DisabledGlobalEffects),
 	}
 	if p.Targets != nil {
@@ -110,8 +112,9 @@ type Settings struct {
 	UseUpstreamProxy  bool              `json:"use_upstream_proxy"`
 	UpstreamProxyURL  string            `json:"upstream_proxy_url"` // e.g. http://127.0.0.1:7890
 	BindPort          int               `json:"bind_port"`          // 0 = ephemeral loopback port
-	AllowAllEffects   bool              `json:"allow_all_effects"`  // Allow dispatching catalog effects even before live /GalacticWarEffects is seen (useful for offline/experimental)
-	StatusPollSeconds int               `json:"status_poll_seconds,omitempty"` // 10..300; default 15; 300 = official default
+	AllowAllEffects           bool              `json:"allow_all_effects"`  // Allow dispatching catalog effects even before live /GalacticWarEffects is seen (useful for offline/experimental)
+	DisableExtendedStratagems bool              `json:"disable_extended_stratagems,omitempty"` // Default false = pre-register all extended stratagems in /Progression/items and /GalacticWarEffects
+	StatusPollSeconds         int               `json:"status_poll_seconds,omitempty"`         // 10..300; default 15; 300 = official default
 	FontScale         float64           `json:"font_scale,omitempty"`
 	LeftSidebarWidth  float64           `json:"left_sidebar_width,omitempty"`
 	RightSidebarWidth float64           `json:"right_sidebar_width,omitempty"`
@@ -394,6 +397,31 @@ func NormalizeTargets(plan Plan) ([]PlanetTarget, error) {
 	slices.SortFunc(out, func(a, b PlanetTarget) int {
 		return a.Planet - b.Planet
 	})
+	return out, nil
+}
+
+// NormalizeGlobalEffects validates and deduplicates galaxy-wide added effect IDs while preserving selection order.
+func NormalizeGlobalEffects(plan Plan) ([]int, error) {
+	if plan.Schema != 0 && plan.Schema != 2 {
+		return nil, fmt.Errorf("不支持的方案版本: %d", plan.Schema)
+	}
+	if len(plan.GlobalEffects) > 32 {
+		return nil, errors.New("全星系配发效果过多 (最多 32 个)")
+	}
+	if len(plan.GlobalEffects) == 0 {
+		return nil, nil
+	}
+	out := make([]int, 0, len(plan.GlobalEffects))
+	seen := make(map[int]bool, len(plan.GlobalEffects))
+	for _, eid := range plan.GlobalEffects {
+		if eid <= 0 {
+			return nil, fmt.Errorf("全星系配发包含无效效果 ID: %d", eid)
+		}
+		if !seen[eid] {
+			seen[eid] = true
+			out = append(out, eid)
+		}
+	}
 	return out, nil
 }
 
