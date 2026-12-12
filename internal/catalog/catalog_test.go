@@ -379,6 +379,51 @@ func TestSyntheticStratagemCatalogCompleteness(t *testing.T) {
 		}
 	}
 
+	// Verify native dl_bin finite use counts (and 0 for unlimited entries)
+	finiteCount := 0
+	for _, s := range syn {
+		if s.Uses > 0 {
+			finiteCount++
+		}
+	}
+	if finiteCount != 27 {
+		t.Fatalf("expected 27 finite-use synthetic stratagems, got %d", finiteCount)
+	}
+	usesChecks := map[uint32]uint32{
+		// Buzzards
+		1595311067: 2,
+		4057060964: 3,
+		2428534546: 1,
+		4092289539: 2,
+		843717858:  2,
+		363224733:  1,
+		1790243961: 3,
+		3281702796: 2,
+		// Extended Eagles
+		929878807:  3,
+		3001049275: 2,
+		1238358532: 2,
+		3656370131: 4,
+		2808191861: 4,
+		// Exosuits & 1-use specials
+		563851843:  3,
+		3086305673: 3,
+		4177070437: 1,
+		3193487269: 1,
+		// Unlimited (0)
+		1449420233: 0,
+		2002187052: 0,
+	}
+	for iid, wantUses := range usesChecks {
+		s, ok := byItem[iid]
+		if !ok {
+			t.Fatalf("missing stratagem itemId %d for uses check", iid)
+		}
+		if s.Uses != wantUses {
+			t.Fatalf("stratagem %d (%s) uses=%d, want %d", iid, s.InternalName, s.Uses, wantUses)
+		}
+	}
+
 	g, err := LoadEmbedded()
 	if err != nil {
 		t.Fatalf("LoadEmbedded failed: %v", err)

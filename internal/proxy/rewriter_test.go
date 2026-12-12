@@ -851,9 +851,9 @@ func TestRewriteProgressionItemsAndSyntheticEffects(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RewriteProgressionItems failed: %v", err)
 	}
-	// 100 total - 1 already present (700547364) = 99 appended in this minimal fixture
-	if addedItems != 99 {
-		t.Fatalf("expected 99 items added (Eagle Airstrike 700547364 skipped), got %d", addedItems)
+	// 100 total - 1 already present (700547364) + 1 BuzzardRearmItemID (2218957487) = 100 appended
+	if addedItems != 100 {
+		t.Fatalf("expected 100 items added (Eagle Airstrike 700547364 skipped, Buzzard Rearm 2218957487 added), got %d", addedItems)
 	}
 	if bytes.Contains(patchedItems, []byte("e+")) || bytes.Contains(patchedItems, []byte("E+")) {
 		t.Fatalf("unexpected scientific notation in rewritten items JSON")
@@ -864,24 +864,58 @@ func TestRewriteProgressionItemsAndSyntheticEffects(t *testing.T) {
 	if err := dec.Decode(&itemRows); err != nil {
 		t.Fatalf("decode rewritten items failed: %v", err)
 	}
-	foundBuzzard := false
+	checkedSynthetic := map[uint32]bool{
+		2428534546:         false, // Buzzard Mini-Nuke Strike
+		4092289539:         false, // Buzzard 200kg Bombing Run
+		BuzzardRearmItemID: false, // BOMBER. REARM ("重新武装“秃鹫”")
+		4177070437:         false, // Call In Super Destroyer
+		3193487269:         false, // SOS Beacon
+		1449420233:         false, // SEAF Squad
+	}
 	eagleCount := 0
 	for _, r := range itemRows {
 		mid, _ := asUint32(r["mixId"])
 		iid, _ := asUint32(r["itemId"])
 		if mid == 700547364 {
 			eagleCount++
-		}
-		if mid == 4092289539 && iid == 4092289539 {
-			cat, _ := asInt(r["progressionCategory"])
-			if cat != 10 {
-				t.Fatalf("expected Buzzard row progressionCategory=10, got %d", cat)
+			if pid, okP := asUint32(r["parentId"]); !okP || pid != 2474408748 {
+				t.Fatalf("expected Eagle Airstrike parentId=2474408748 preserved, got %v", r["parentId"])
 			}
-			foundBuzzard = true
+			if cons, okC := r["isConsumable"].(bool); !okC || !cons {
+				t.Fatalf("expected Eagle Airstrike isConsumable=true preserved, got %v", r["isConsumable"])
+			}
+			tags, okT := asSlice(r["tags"])
+			if !okT || len(tags) != 1 {
+				t.Fatalf("expected Eagle Airstrike tags=[1342306118] preserved, got %v", r["tags"])
+			}
+			if tag0, okTag := asUint32(tags[0]); !okTag || tag0 != 1342306118 {
+				t.Fatalf("expected Eagle Airstrike tag 1342306118 preserved, got %v", tags[0])
+			}
+			continue
+		}
+		if _, hasParent := r["parentId"]; hasParent {
+			t.Fatalf("synthetic row mixId=%d itemId=%d leaked parentId=%v", mid, iid, r["parentId"])
+		}
+		if cons, okC := r["isConsumable"].(bool); !okC || cons {
+			t.Fatalf("synthetic row mixId=%d expected isConsumable=false, got %v", mid, r["isConsumable"])
+		}
+		if tags, okT := asSlice(r["tags"]); !okT || len(tags) != 0 {
+			t.Fatalf("synthetic row mixId=%d leaked tags=%v", mid, r["tags"])
+		}
+		if cat, _ := asInt(r["progressionCategory"]); cat != StratagemProgressionCategory {
+			t.Fatalf("synthetic row mixId=%d expected progressionCategory=10, got %d", mid, cat)
+		}
+		if _, want := checkedSynthetic[mid]; want && iid == mid {
+			checkedSynthetic[mid] = true
 		}
 	}
-	if !foundBuzzard || eagleCount != 1 {
-		t.Fatalf("expected Buzzard 4092289539 cloned and Eagle 700547364 untouched (foundBuzzard=%v eagleCount=%d)", foundBuzzard, eagleCount)
+	if eagleCount != 1 {
+		t.Fatalf("expected Eagle 700547364 untouched once, got eagleCount=%d", eagleCount)
+	}
+	for mid, seen := range checkedSynthetic {
+		if !seen {
+			t.Fatalf("expected synthetic stratagem mixId=%d cloned and sanitized", mid)
+		}
 	}
 
 	// Synthetic GalacticWarEffects injection
@@ -913,8 +947,36 @@ func TestRewriteProgressionItemsAndSyntheticEffects(t *testing.T) {
 	fl, _ := asInt(r9001["flags"])
 	vals, _ := asSlice(r9001["values"])
 	v0, _ := asUint32(vals[0])
-	if et != 32 || fl != 0 || v0 != 1595311067 {
+	v1, _ := asUint32(vals[1])
+	if et != 32 || fl != 0 || v0 != 1595311067 || v1 != 2 {
 		t.Fatalf("unexpected #9001 GWE row: %+v", r9001)
+	}
+	wantGWEVals := map[int][2]uint32{
+		9001: {1595311067, 2}, // Buzzard Pursuit Missile
+		9003: {2428534546, 1}, // Buzzard Mini-Nuke
+		9026: {700547364, 2},  // Eagle Airstrike
+		9027: {1220665708, 4}, // Eagle Cluster Bomb
+		9028: {2025422424, 4}, // Eagle Strafing Run
+	}
+	for _, s := range syn {
+		if s.MixID == 1449420233 { // SEAF Squad (unlimited)
+			wantGWEVals[s.EffectID] = [2]uint32{1449420233, 0}
+		}
+	}
+	for eid, want := range wantGWEVals {
+		row := gweByID[eid]
+		if row == nil {
+			t.Fatalf("missing synthetic GWE #%d", eid)
+		}
+		vs, ok := asSlice(row["values"])
+		if !ok || len(vs) != 2 {
+			t.Fatalf("synthetic GWE #%d unexpected values: %v", eid, row["values"])
+		}
+		got0, _ := asUint32(vs[0])
+		got1, _ := asUint32(vs[1])
+		if got0 != want[0] || got1 != want[1] {
+			t.Fatalf("synthetic GWE #%d values=[%d,%d], want [%d,%d]", eid, got0, got1, want[0], want[1])
+		}
 	}
 
 	// Status rewrite: allow synthetic #9001 (per-planet) & #9003 (global) even when AllowAllEffects=false

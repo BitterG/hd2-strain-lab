@@ -1217,8 +1217,13 @@ func RewriteEffects(raw []byte, plan config.Plan) ([]byte, int, error) {
 const (
 	// StratagemProgressionCategory is progressionCategory 10 (stratagem item rows in /api/Progression/items).
 	StratagemProgressionCategory = 10
-	// DefaultStratagemTemplateItemID is EAGLE AIRSTRIKE (0x49CFDA04), preferred cat 10 template for cloning.
-	DefaultStratagemTemplateItemID uint32 = 1238358532
+	// DefaultStratagemTemplateItemID is ORBITAL ILLUMINATION FLARE (0x651210DB), an official
+	// parentless, tagless cat-10 stratagem entry in live /api/Progression/items.
+	DefaultStratagemTemplateItemID uint32 = 1695682779
+
+	// BuzzardRearmItemID is BOMBER. REARM (0x84429AAF, "重新武装“秃鹫”"), the companion rearm
+	// command referenced by all 8 Buzzard strikes (row id 155 in generated_stratagem_settings).
+	BuzzardRearmItemID uint32 = 2218957487
 
 	// Canonical WEAPONS EXPERIMENTATION hashes used by live type 32 GalacticWarEffects entries.
 	weaponsExpNameHash      uint32 = 1181673243
@@ -1280,7 +1285,13 @@ func RewriteProgressionItems(raw []byte, stratagems []catalog.SyntheticStratagem
 		if itemID == DefaultStratagemTemplateItemID {
 			rank += 100
 		}
-		if cons, okC := rm["isConsumable"].(bool); okC && cons {
+		if parentID, okP := asUint32(rm["parentId"]); !okP || parentID == 0 {
+			rank += 40
+		}
+		if tags, okT := asSlice(rm["tags"]); okT && len(tags) == 0 {
+			rank += 20
+		}
+		if cons, okC := rm["isConsumable"].(bool); okC && !cons {
 			rank += 10
 		}
 		if lvl, okL := asInt(rm["requiredLevel"]); okL && lvl == 0 {
@@ -1294,9 +1305,13 @@ func RewriteProgressionItems(raw []byte, stratagems []catalog.SyntheticStratagem
 		}
 	}
 
-	needed := make([]catalog.SyntheticStratagem, 0, len(stratagems))
+	needed := make([]catalog.SyntheticStratagem, 0, len(stratagems)+1)
 	seenNewMix := make(map[uint32]bool)
+	hasBuzzard := false
 	for _, s := range stratagems {
+		if s.Category == "buzzard" {
+			hasBuzzard = true
+		}
 		if s.ItemID == 0 || s.MixID == 0 {
 			continue
 		}
@@ -1306,6 +1321,13 @@ func RewriteProgressionItems(raw []byte, stratagems []catalog.SyntheticStratagem
 		seenNewMix[s.MixID] = true
 		needed = append(needed, s)
 	}
+	if hasBuzzard && !existingMixIDs[BuzzardRearmItemID] && !seenNewMix[BuzzardRearmItemID] {
+		seenNewMix[BuzzardRearmItemID] = true
+		needed = append(needed, catalog.SyntheticStratagem{
+			ItemID: BuzzardRearmItemID,
+			MixID:  BuzzardRearmItemID,
+		})
+	}
 	if len(needed) == 0 {
 		return raw, 0, nil
 	}
@@ -1314,7 +1336,7 @@ func RewriteProgressionItems(raw []byte, stratagems []catalog.SyntheticStratagem
 		template = map[string]any{
 			"itemId":              uint32(0),
 			"mixId":               uint32(0),
-			"isConsumable":        true,
+			"isConsumable":        false,
 			"requiredLevel":       0,
 			"progressionCategory": StratagemProgressionCategory,
 			"tags":                []any{},
@@ -1326,8 +1348,18 @@ func RewriteProgressionItems(raw []byte, stratagems []catalog.SyntheticStratagem
 
 	for _, s := range needed {
 		row := deepCopyJSON(template).(map[string]any)
+		// Strip license parentId and ship-module tags so synthetic cat-10 rows neither
+		// unlock personal loadout permits nor inherit Eagle +1-use/rearm upgrades.
+		delete(row, "parentId")
 		row["itemId"] = s.ItemID
 		row["mixId"] = s.MixID
+		row["isConsumable"] = false
+		row["requiredLevel"] = 0
+		row["progressionCategory"] = StratagemProgressionCategory
+		row["tags"] = []any{}
+		row["requiredItems"] = []any{}
+		row["buyPrice"] = []any{}
+		row["sellPrice"] = []any{}
 		rows = append(rows, row)
 	}
 
@@ -1400,7 +1432,7 @@ func InjectSyntheticStratagemEffects(raw []byte, stratagems []catalog.SyntheticS
 			"descriptionGamePlayLongHash":  weaponsExpLongDescHash,
 			"descriptionGamePlayShortHash": weaponsExpShortDescHash,
 			"valueTypes":                   []int{4, 1},
-			"values":                       []uint32{s.MixID, 0},
+			"values":                       []uint32{s.MixID, s.Uses},
 		})
 		added++
 	}

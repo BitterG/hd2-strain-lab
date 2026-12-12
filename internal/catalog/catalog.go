@@ -64,6 +64,7 @@ type SyntheticStratagem struct {
 	EffectID     int      `json:"effectId"`
 	ItemID       uint32   `json:"itemId"`
 	MixID        uint32   `json:"mixId"`
+	Uses         uint32   `json:"uses,omitempty"`
 	Name         string   `json:"name"`
 	EnglishName  string   `json:"englishName"`
 	InternalName string   `json:"internalName"`

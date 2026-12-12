@@ -996,6 +996,43 @@ func TestProxyE2EFullTemporaryStratagemsThreeEndpointChain(t *testing.T) {
 	if !strings.Contains(string(itemsBody), `"mixId":1595311067`) || !strings.Contains(string(itemsBody), `"mixId":2428534546`) {
 		t.Fatalf("expected Buzzard mixIds registered in /api/Progression/items")
 	}
+	var e2eItems []map[string]any
+	decItems := json.NewDecoder(strings.NewReader(string(itemsBody)))
+	decItems.UseNumber()
+	if err := decItems.Decode(&e2eItems); err != nil {
+		t.Fatalf("decode /api/Progression/items response failed: %v", err)
+	}
+	e2eByMix := make(map[uint32]map[string]any, len(e2eItems))
+	for _, row := range e2eItems {
+		if mid, ok := asUint32(row["mixId"]); ok {
+			e2eByMix[mid] = row
+		}
+	}
+	if eagle := e2eByMix[700547364]; eagle == nil {
+		t.Fatalf("expected Eagle Airstrike row 700547364 preserved")
+	} else {
+		if pid, ok := asUint32(eagle["parentId"]); !ok || pid != 2474408748 {
+			t.Fatalf("expected Eagle Airstrike parentId=2474408748 preserved, got %v", eagle["parentId"])
+		}
+		if tags, ok := asSlice(eagle["tags"]); !ok || len(tags) != 1 {
+			t.Fatalf("expected Eagle Airstrike tags=[1342306118] preserved, got %v", eagle["tags"])
+		}
+	}
+	for _, mid := range []uint32{1595311067, 2428534546, BuzzardRearmItemID, 3193487269, 4177070437, 1449420233} {
+		row := e2eByMix[mid]
+		if row == nil {
+			t.Fatalf("expected synthetic stratagem mixId=%d in /api/Progression/items", mid)
+		}
+		if _, hasParent := row["parentId"]; hasParent {
+			t.Fatalf("synthetic row mixId=%d leaked parentId=%v", mid, row["parentId"])
+		}
+		if tags, ok := asSlice(row["tags"]); !ok || len(tags) != 0 {
+			t.Fatalf("synthetic row mixId=%d leaked tags=%v", mid, row["tags"])
+		}
+		if cons, ok := row["isConsumable"].(bool); !ok || cons {
+			t.Fatalf("synthetic row mixId=%d expected isConsumable=false, got %v", mid, row["isConsumable"])
+		}
+	}
 
 	// 2. Login: GET /api/WarSeason/GalacticWarEffects injects all 100 synthetic type32 definitions
 	respGWE, err := client.Get("https://" + certs.TargetHost + "/api/WarSeason/GalacticWarEffects")
@@ -1004,8 +1041,11 @@ func TestProxyE2EFullTemporaryStratagemsThreeEndpointChain(t *testing.T) {
 	}
 	gweBody, _ := io.ReadAll(respGWE.Body)
 	_ = respGWE.Body.Close()
-	if !strings.Contains(string(gweBody), `"id":9001`) || !strings.Contains(string(gweBody), `"values":[700547364,0]`) {
-		t.Fatalf("expected synthetic #9001 and Eagle Airstrike mixId 700547364 in /GalacticWarEffects")
+	if !strings.Contains(string(gweBody), `"id":9001`) ||
+		!strings.Contains(string(gweBody), `"values":[700547364,2]`) ||
+		!strings.Contains(string(gweBody), `"values":[1595311067,2]`) ||
+		!strings.Contains(string(gweBody), `"values":[2428534546,1]`) {
+		t.Fatalf("expected synthetic #9001/#9003/#9026 with finite uses in /GalacticWarEffects")
 	}
 
 	stStats := srv.Stats()

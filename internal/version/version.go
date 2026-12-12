@@ -14,7 +14,7 @@ import (
 
 const (
 	// Current is the semantic version of the application (must match mygo.json).
-	Current = "1.6.0"
+	Current = "1.6.1"
 	// Tag is the Git/GitHub Release tag for the current build.
 	Tag = "v" + Current
 

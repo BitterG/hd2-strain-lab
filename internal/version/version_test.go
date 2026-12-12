@@ -5,9 +5,30 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
+
+func TestCurrentMatchesMygoJSON(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "mygo.json"))
+	if err != nil {
+		t.Fatalf("read mygo.json failed: %v", err)
+	}
+	var meta struct {
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal(raw, &meta); err != nil {
+		t.Fatalf("parse mygo.json failed: %v", err)
+	}
+	if meta.Version != Current {
+		t.Fatalf("version mismatch: mygo.json has %q, internal/version.Current has %q", meta.Version, Current)
+	}
+	if Tag != "v"+Current {
+		t.Fatalf("expected Tag=%q, got %q", "v"+Current, Tag)
+	}
+}
 
 func TestCompareSemverAndIsNewer(t *testing.T) {
 	cases := []struct {
@@ -89,10 +110,10 @@ func TestCheckLatestRelease(t *testing.T) {
 
 	t.Run("newer release detected", func(t *testing.T) {
 		srv := serveJSON(t, http.StatusOK, ReleaseInfo{
-			TagName: "v1.6.1",
-			Name:    "HD2 Strain Lab v1.6.1",
+			TagName: "v99.0.0",
+			Name:    "HD2 Strain Lab v99.0.0",
 			Body:    "- 修复已知问题",
-			HTMLURL: "https://github.com/BitterG/hd2-strain-lab/releases/tag/v1.6.1",
+			HTMLURL: "https://github.com/BitterG/hd2-strain-lab/releases/tag/v99.0.0",
 		})
 		defer srv.Close()
 
@@ -103,7 +124,7 @@ func TestCheckLatestRelease(t *testing.T) {
 		if !hasUpdate {
 			t.Fatalf("expected hasUpdate=true, got false (info=%+v)", info)
 		}
-		if info.TagName != "v1.6.1" || info.HTMLURL != "https://github.com/BitterG/hd2-strain-lab/releases/tag/v1.6.1" {
+		if info.TagName != "v99.0.0" || info.HTMLURL != "https://github.com/BitterG/hd2-strain-lab/releases/tag/v99.0.0" {
 			t.Fatalf("unexpected info: %+v", info)
 		}
 	})
@@ -187,13 +208,13 @@ func TestCheckLatestRelease(t *testing.T) {
 
 	t.Run("bad upstream proxy falls back cleanly", func(t *testing.T) {
 		srv := serveJSON(t, http.StatusOK, ReleaseInfo{
-			TagName: "v1.6.2",
-			HTMLURL: "https://github.com/BitterG/hd2-strain-lab/releases/tag/v1.6.2",
+			TagName: "v99.0.1",
+			HTMLURL: "https://github.com/BitterG/hd2-strain-lab/releases/tag/v99.0.1",
 		})
 		defer srv.Close()
 
 		info, hasUpdate, err := CheckLatestRelease(context.Background(), srv.URL, "http://127.0.0.1:1")
-		if err != nil || !hasUpdate || info.TagName != "v1.6.2" {
+		if err != nil || !hasUpdate || info.TagName != "v99.0.1" {
 			t.Fatalf("expected fallback to succeed, got info=%+v hasUpdate=%v err=%v", info, hasUpdate, err)
 		}
 	})

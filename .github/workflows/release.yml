@@ -44,8 +44,8 @@ jobs:
         run: |
           set -euo pipefail
 
-          read_mygo_version() {
-            local version
+          read_code_version() {
+            local version go_version
             version=$(jq -r '.version // empty' mygo.json)
             if [[ -z "$version" ]]; then
               echo "::error::Missing version field in mygo.json"
@@ -53,6 +53,15 @@ jobs:
             fi
             if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
               echo "::error::Invalid semver in mygo.json: '$version'"
+              exit 1
+            fi
+            go_version=$(sed -n 's/^[[:space:]]*Current[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' internal/version/version.go | head -n1)
+            if [[ -z "$go_version" ]]; then
+              echo "::error::Missing Current version constant in internal/version/version.go"
+              exit 1
+            fi
+            if [[ "$version" != "$go_version" ]]; then
+              echo "::error::Version mismatch: mygo.json has '$version' but internal/version/version.go has '$go_version'"
               exit 1
             fi
             printf 'v%s' "$version"
@@ -70,22 +79,27 @@ jobs:
                 target_sha=$(git rev-parse HEAD)
               fi
             else
-              tag=$(read_mygo_version)
+              tag=$(read_code_version)
               target_sha=$(git rev-parse HEAD)
             fi
             should_release="true"
             echo "Manual dispatch: will release $tag at $target_sha."
           elif [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == refs/tags/v* ]]; then
             tag="${GITHUB_REF_NAME}"
+            expected_tag=$(read_code_version)
+            if [[ "$tag" != "$expected_tag" ]]; then
+              echo "::error::Pushed tag '$tag' does not match code version '$expected_tag' (mygo.json / internal/version/version.go)"
+              exit 1
+            fi
             target_sha=$(git rev-parse HEAD)
             should_release="true"
             echo "Tag push: will release $tag at $target_sha."
           else
-            tag=$(read_mygo_version)
+            tag=$(read_code_version)
             target_sha=$(git rev-parse HEAD)
             if gh release view "$tag" >/dev/null 2>&1; then
               should_release="false"
-              echo "Release $tag already exists; bump mygo.json version to publish a new release."
+              echo "Release $tag already exists; bump mygo.json and internal/version/version.go to publish a new release."
             else
               should_release="true"
               echo "Release $tag does not exist yet; will build, tag, and publish at $target_sha."
@@ -124,14 +138,19 @@ jobs:
           go test -count=1 -skip TestRefreshFromLiveAPI ./...
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Build Windows executable
+      - name: Build Windows executable and archive
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           go build -ldflags="-H windowsgui -s -w" -o hd2-strain-lab.exe .
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $hash = (Get-FileHash .\hd2-strain-lab.exe -Algorithm SHA256).Hash.ToLower()
-          "$hash  hd2-strain-lab.exe" | Out-File -Encoding ascii SHA256SUMS.txt
+          Compress-Archive -Path .\hd2-strain-lab.exe -DestinationPath .\hd2-strain-lab.zip -Force
+          $exeHash = (Get-FileHash .\hd2-strain-lab.exe -Algorithm SHA256).Hash.ToLower()
+          $zipHash = (Get-FileHash .\hd2-strain-lab.zip -Algorithm SHA256).Hash.ToLower()
+          @(
+            "$exeHash  hd2-strain-lab.exe",
+            "$zipHash  hd2-strain-lab.zip"
+          ) | Out-File -Encoding ascii SHA256SUMS.txt
 
       - name: Create or Update GitHub Release
         env:
@@ -171,7 +190,7 @@ jobs:
             $footer = @(
               "",
               "---",
-              '- 下载 `hd2-strain-lab.exe` 直接运行；附带 `SHA256SUMS.txt` 可用于校验文件完整性。',
+              '- 下载 `hd2-strain-lab.exe`（或压缩包 `hd2-strain-lab.zip`）直接运行；附带 `SHA256SUMS.txt` 可用于校验文件完整性。',
               "- 完整更新日志：[CHANGELOG.md](https://github.com/$Repo/blob/$Tag/CHANGELOG.md)"
             ) -join "`n"
             return "$body`n$footer"
@@ -200,7 +219,7 @@ jobs:
                 --latest
             }
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            gh release upload "$tag" .\hd2-strain-lab.exe .\SHA256SUMS.txt --clobber
+            gh release upload "$tag" .\hd2-strain-lab.exe .\hd2-strain-lab.zip .\SHA256SUMS.txt --clobber
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           } else {
             if ($hasChangelogSection) {
@@ -210,6 +229,7 @@ jobs:
                 --notes-file .\release_notes.md `
                 --latest `
                 .\hd2-strain-lab.exe `
+                .\hd2-strain-lab.zip `
                 .\SHA256SUMS.txt
             } else {
               gh release create "$tag" `
@@ -218,6 +238,7 @@ jobs:
                 --generate-notes `
                 --latest `
                 .\hd2-strain-lab.exe `
+                .\hd2-strain-lab.zip `
                 .\SHA256SUMS.txt
             }
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
