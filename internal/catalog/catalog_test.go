@@ -496,17 +496,17 @@ func TestPlanetMetadataAndLiveRegionMerge(t *testing.T) {
 
 func TestLoadArmoryCatalog(t *testing.T) {
 	cat := LoadArmory()
-	if cat.PrimaryCount != 59 {
-		t.Fatalf("expected PrimaryCount=59, got %d", cat.PrimaryCount)
+	if cat.PrimaryCount != 60 {
+		t.Fatalf("expected PrimaryCount=60, got %d", cat.PrimaryCount)
 	}
-	if cat.SecondaryCount != 28 {
-		t.Fatalf("expected SecondaryCount=28, got %d", cat.SecondaryCount)
+	if cat.SecondaryCount != 29 {
+		t.Fatalf("expected SecondaryCount=29, got %d", cat.SecondaryCount)
 	}
-	if cat.ThrowableCount != 27 {
-		t.Fatalf("expected ThrowableCount=27, got %d", cat.ThrowableCount)
+	if cat.ThrowableCount != 28 {
+		t.Fatalf("expected ThrowableCount=28, got %d", cat.ThrowableCount)
 	}
-	if len(cat.UnlockableWeapons) != 114 {
-		t.Fatalf("expected 114 unlockable weapons, got %d", len(cat.UnlockableWeapons))
+	if len(cat.UnlockableWeapons) != 117 {
+		t.Fatalf("expected 117 unlockable weapons, got %d", len(cat.UnlockableWeapons))
 	}
 	wantPreview := []uint32{0x324A1CE2, 0x5F1683DB, 0x90C07F12, 0xF1D1D664, 0xF3EB6203}
 	if !slices.Equal(cat.PreviewStratagemIDs, wantPreview) {
@@ -528,5 +528,21 @@ func TestLoadArmoryCatalog(t *testing.T) {
 	lib, ok := cat.WeaponsByID[2852344585]
 	if !ok || lib.DisplayName() != "AR-23 解放者" {
 		t.Fatalf("unexpected Liberator entry: ok=%v name=%q", ok, lib.DisplayName())
+	}
+	// Verify 01.008.000 warbond weapons are present with expected display labels
+	for _, tc := range []struct {
+		id   uint32
+		kind string
+		want string
+	}{
+		{2750498425, "primary", "CE-96 激光枪"},
+		{1700410233, "secondary", "CQC-63 晶刃匕"},
+		{1892237916, "throwable", "BE-3 蜂巢"},
+	} {
+		w, exists := cat.WeaponsByID[tc.id]
+		if !exists || w.Kind != tc.kind || w.DisplayName() != tc.want {
+			t.Fatalf("unexpected weapon %d: exists=%v kind=%q name=%q (want kind=%q name=%q)",
+				tc.id, exists, w.Kind, w.DisplayName(), tc.kind, tc.want)
+		}
 	}
 }

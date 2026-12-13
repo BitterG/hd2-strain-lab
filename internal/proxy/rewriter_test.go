@@ -1140,8 +1140,8 @@ func TestRewriteArmoryCatalogAndInventory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RewriteArmoryInventory primary-only failed: %v", err)
 	}
-	if addedP != 58 { // 59 primaries - 1 already owned (2852344585 Liberator)
-		t.Fatalf("expected 58 primary weapons added, got %d", addedP)
+	if wantP := cat.PrimaryCount - 1; addedP != wantP { // 1 already owned (2852344585 Liberator)
+		t.Fatalf("expected %d primary weapons added, got %d", wantP, addedP)
 	}
 	if bytes.Contains(invPrimary, []byte("e+")) || bytes.Contains(invPrimary, []byte("E+")) {
 		t.Fatalf("unexpected scientific notation in rewritten inventory JSON")

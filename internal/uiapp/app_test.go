@@ -2,6 +2,7 @@ package uiapp
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+	"hd2-strain-lab/internal/catalog"
 	"hd2-strain-lab/internal/config"
 	"hd2-strain-lab/internal/version"
 )
@@ -1509,16 +1511,30 @@ func TestUIViewArmoryUnlockTab(t *testing.T) {
 	if app.plan.Armory.Enabled || app.plan.Armory.HasAnyUnlock() {
 		t.Fatalf("expected armory cleared, got %+v", app.plan.Armory)
 	}
-	if err := tt.Click("护甲 (全部护甲 / 头盔 / 披风，427 项)"); err != nil {
+	armCat := catalog.LoadArmory()
+	if err := tt.Click(fmt.Sprintf("护甲 (全部护甲 / 头盔 / 披风，%d 项)", len(armCat.ProgressionItemIDs[3]))); err != nil {
 		t.Fatalf("click armor checkbox failed: %v", err)
 	}
-	if err := tt.Click("强化 (全部强化增益，30 项)"); err != nil {
+	if err := tt.Click(fmt.Sprintf("强化 (全部强化增益，%d 项)", len(armCat.ProgressionItemIDs[5]))); err != nil {
 		t.Fatalf("click boosters checkbox failed: %v", err)
 	}
 	if err := tt.Click("AR-23 解放者"); err != nil {
 		t.Fatalf("click AR-23 解放者 failed: %v", err)
 	}
-	if !app.plan.Armory.Enabled || !app.plan.Armory.UnlockArmor || !app.plan.Armory.UnlockBoosters || !slices.Contains(app.plan.Armory.Items, uint32(2852344585)) {
+	// Verify CE-96 激光枪 appears in the primary weapon selector list and can be toggled
+	app.armoryQuery = "CE-96"
+	if err := tt.Click("主武器"); err != nil {
+		t.Fatalf("click 主武器 filter failed: %v", err)
+	}
+	if !tt.HasText("CE-96 激光枪") {
+		t.Fatalf("expected CE-96 激光枪 visible in primary weapon selector, texts=%v", tt.Texts())
+	}
+	if err := tt.Click("CE-96 激光枪"); err != nil {
+		t.Fatalf("click CE-96 激光枪 failed: %v", err)
+	}
+	if !app.plan.Armory.Enabled || !app.plan.Armory.UnlockArmor || !app.plan.Armory.UnlockBoosters ||
+		!slices.Contains(app.plan.Armory.Items, uint32(2852344585)) ||
+		!slices.Contains(app.plan.Armory.Items, uint32(2750498425)) {
 		t.Fatalf("unexpected armory plan after individual toggles: %+v", app.plan.Armory)
 	}
 
@@ -1527,7 +1543,9 @@ func TestUIViewArmoryUnlockTab(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadPlan failed: %v", err)
 	}
-	if !reloaded.Armory.Enabled || !reloaded.Armory.UnlockArmor || !reloaded.Armory.UnlockBoosters || !slices.Contains(reloaded.Armory.Items, uint32(2852344585)) {
+	if !reloaded.Armory.Enabled || !reloaded.Armory.UnlockArmor || !reloaded.Armory.UnlockBoosters ||
+		!slices.Contains(reloaded.Armory.Items, uint32(2852344585)) ||
+		!slices.Contains(reloaded.Armory.Items, uint32(2750498425)) {
 		t.Fatalf("expected persisted armory config after reload, got %+v", reloaded.Armory)
 	}
 
