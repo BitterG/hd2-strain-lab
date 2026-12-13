@@ -35,8 +35,9 @@ var (
 	statusPathRe     = regexp.MustCompile(`(?i)^/api/WarSeason/([0-9]+)/Status/?$`)
 	warInfoPathRe    = regexp.MustCompile(`(?i)^/api/WarSeason/([0-9]+)/WarInfo/?$`)
 	effectsPathRe    = regexp.MustCompile(`(?i)^/api/WarSeason/GalacticWarEffects/?$`)
-	gameClientPathRe = regexp.MustCompile(`(?i)^/api/Configuration/GameClient/?$`)
-	progItemsPathRe  = regexp.MustCompile(`(?i)^/api/Progression/items/?$`)
+	gameClientPathRe    = regexp.MustCompile(`(?i)^/api/Configuration/GameClient/?$`)
+	progItemsPathRe     = regexp.MustCompile(`(?i)^/api/Progression/items/?$`)
+	progInventoryPathRe = regexp.MustCompile(`(?i)^/api/Progression/inventory/?$`)
 )
 
 const defaultStatusCacheTTL = 5 * time.Minute
@@ -54,16 +55,24 @@ type Stats struct {
 	Port               int
 	CRLURL             string
 	Requests           int
+	TunnelHits         int
+	TunnelFailures     int
 	StatusHits         int
 	StatusCacheHits    int
 	StatusUpstreamHits int
 	Rewrites              int
 	EffectsRewrites       int
-	ProgItemsRewrites     int
-	SyntheticEffectsAdded int
-	ItemsCatalogReady     bool
-	EffectsCatalogReady   bool
-	GameClientRewrites    int
+	ProgItemsRewrites      int
+	SyntheticEffectsAdded  int
+	ItemsCatalogReady      bool
+	EffectsCatalogReady    bool
+	ArmoryItemsHits        int
+	ArmoryItemsAdded       int
+	ArmoryMissingTemplates int
+	ArmoryInventoryHits    int
+	ArmoryInventoryAdded   int
+	AppliedArmoryDigest    string
+	GameClientRewrites     int
 	CatalogCount          int
 	WarID              int
 	LastMessage        string
@@ -104,6 +113,9 @@ type Server struct {
 	statusCacheTTL     time.Duration
 	statusCache        map[int]cachedStatusEntry
 
+	armoryItemIDs       map[int][]uint32
+	armoryAttachmentIDs map[uint32][]uint32
+
 	// Optional overrides used by tests to point targetHost at a local TLS test server.
 	testUpstreamAddr string
 	testRootCAs      *x509.CertPool
@@ -122,16 +134,27 @@ func NewServer(cm *certs.Manager, plan config.Plan, settings config.Settings, on
 	if doc, err := decodeJSONObject(assets.WarInfoJSON); err == nil {
 		rwCtx.RegionReference = doc
 	}
+	armCat := catalog.LoadArmory()
+	seedItemIDs := make(map[int][]uint32, len(armCat.ProgressionItemIDs))
+	for k, v := range armCat.ProgressionItemIDs {
+		seedItemIDs[k] = slices.Clone(v)
+	}
+	seedAttIDs := make(map[uint32][]uint32, len(armCat.AttachmentUnlockIDs))
+	for k, v := range armCat.AttachmentUnlockIDs {
+		seedAttIDs[k] = slices.Clone(v)
+	}
 	return &Server{
-		certs:              cm,
-		plan:               plan.Clone(),
-		settings:           settings,
-		rwCtx:              rwCtx,
-		onUpdate:           onUpdate,
-		onLiveStatus:       onLiveStatus,
-		lastWarInfoAttempt: make(map[[2]int]time.Time),
-		statusCacheTTL:     defaultStatusCacheTTL,
-		statusCache:        make(map[int]cachedStatusEntry),
+		certs:               cm,
+		plan:                plan.Clone(),
+		settings:            settings,
+		rwCtx:               rwCtx,
+		onUpdate:            onUpdate,
+		onLiveStatus:        onLiveStatus,
+		lastWarInfoAttempt:  make(map[[2]int]time.Time),
+		statusCacheTTL:      defaultStatusCacheTTL,
+		statusCache:         make(map[int]cachedStatusEntry),
+		armoryItemIDs:       seedItemIDs,
+		armoryAttachmentIDs: seedAttIDs,
 		stats: Stats{
 			LastMessage: "代理未启动",
 		},
@@ -220,8 +243,12 @@ func summarizePlan(plan config.Plan) string {
 		}
 		parts = append(parts, fmt.Sprintf("%d%s:+%d/-%d", t.Planet, state, len(t.Effects), len(t.DisabledNativeEffects)))
 	}
-	return fmt.Sprintf("targets=%d [%s] globalDis=%d overrides=%d",
-		len(plan.Targets), strings.Join(parts, ","), len(plan.DisabledGlobalEffects), len(plan.EffectValueOverrides))
+	armoryTag := ""
+	if plan.Armory.Enabled && plan.Armory.HasAnyUnlock() {
+		armoryTag = " armory=on"
+	}
+	return fmt.Sprintf("targets=%d [%s] globalDis=%d overrides=%d%s",
+		len(plan.Targets), strings.Join(parts, ","), len(plan.DisabledGlobalEffects), len(plan.EffectValueOverrides), armoryTag)
 }
 
 func (s *Server) resetTraceLog() {
@@ -390,10 +417,16 @@ func (s *Server) syncPlanFromDiskIfChanged() {
 	if _, err := config.NormalizeTargets(loaded); err != nil {
 		return
 	}
+	if _, err := config.NormalizeGlobalEffects(loaded); err != nil {
+		return
+	}
 	if _, err := config.NormalizeDisabledGlobalEffects(loaded); err != nil {
 		return
 	}
 	if _, err := config.NormalizeEffectValueOverrides(loaded); err != nil {
+		return
+	}
+	if _, err := config.NormalizeArmory(loaded); err != nil {
 		return
 	}
 
@@ -438,6 +471,9 @@ func (s *Server) UpdatePlan(plan config.Plan) {
 	}
 	if len(s.plan.EffectValueOverrides) > 0 {
 		extras = append(extras, fmt.Sprintf("%d 项自定义数值覆盖", len(s.plan.EffectValueOverrides)))
+	}
+	if s.plan.Armory.Enabled && s.plan.Armory.HasAnyUnlock() {
+		extras = append(extras, "已启用军械库装备解锁")
 	}
 	if len(extras) > 0 {
 		s.stats.LastMessage = fmt.Sprintf("配置已更新（%d 颗启用星球，%s）[%s]，等待游戏下次刷新", countEnabled(s.plan), strings.Join(extras, "，"), tag)
@@ -595,66 +631,94 @@ func (s *Server) handleConn(clientConn net.Conn) {
 }
 
 func (s *Server) dialUpstream(ctx context.Context, targetAddr string) (net.Conn, error) {
+	conn, _, err := s.dialUpstreamWithVia(ctx, targetAddr)
+	return conn, err
+}
+
+func (s *Server) dialUpstreamWithVia(ctx context.Context, targetAddr string) (net.Conn, string, error) {
 	s.mu.RLock()
 	settings := s.settings
+	localPort := s.port
 	s.mu.RUnlock()
 
-	if upstreamURL := settings.EffectiveUpstreamProxyURL(); upstreamURL != "" {
-		u, err := url.Parse(upstreamURL)
-		if err == nil && u.Host != "" {
-			d := &net.Dialer{Timeout: 10 * time.Second}
-			upConn, err := d.DialContext(ctx, "tcp", u.Host)
-			if err != nil {
-				return nil, err
+	targetHost, _, splitErr := net.SplitHostPort(targetAddr)
+	if splitErr != nil {
+		targetHost = targetAddr
+	}
+
+	if !config.IsLoopbackHost(targetHost) {
+		if upstreamURL := settings.EffectiveUpstreamProxyURL(); upstreamURL != "" {
+			u, err := url.Parse(upstreamURL)
+			isSelfLoop := localPort > 0 && u != nil && (u.Host == fmt.Sprintf("127.0.0.1:%d", localPort) || strings.EqualFold(u.Host, fmt.Sprintf("localhost:%d", localPort)))
+			if err == nil && u.Host != "" && !isSelfLoop {
+				via := "upstream:" + u.Host
+				d := &net.Dialer{Timeout: 10 * time.Second}
+				upConn, err := d.DialContext(ctx, "tcp", u.Host)
+				if err != nil {
+					return nil, via, err
+				}
+				_ = upConn.SetDeadline(time.Now().Add(15 * time.Second))
+				var authHeader string
+				if u.User != nil {
+					pass, _ := u.User.Password()
+					cred := base64.StdEncoding.EncodeToString([]byte(u.User.Username() + ":" + pass))
+					authHeader = "Proxy-Authorization: Basic " + cred + "\r\n"
+				}
+				connectReq := fmt.Sprintf("CONNECT %s HTTP/1.1\r\nHost: %s\r\n%s\r\n", targetAddr, targetAddr, authHeader)
+				if _, err := upConn.Write([]byte(connectReq)); err != nil {
+					_ = upConn.Close()
+					return nil, via, err
+				}
+				ubr := bufio.NewReader(upConn)
+				resp, err := http.ReadResponse(ubr, &http.Request{Method: http.MethodConnect})
+				if err != nil {
+					_ = upConn.Close()
+					return nil, via, err
+				}
+				_ = resp.Body.Close()
+				if resp.StatusCode != 200 {
+					_ = upConn.Close()
+					return nil, via, fmt.Errorf("上游代理 CONNECT 返回 %d", resp.StatusCode)
+				}
+				_ = upConn.SetDeadline(time.Time{})
+				if ubr.Buffered() > 0 {
+					return &bufferedConn{Conn: upConn, r: ubr}, via, nil
+				}
+				return upConn, via, nil
 			}
-			var authHeader string
-			if u.User != nil {
-				pass, _ := u.User.Password()
-				cred := base64.StdEncoding.EncodeToString([]byte(u.User.Username() + ":" + pass))
-				authHeader = "Proxy-Authorization: Basic " + cred + "\r\n"
-			}
-			connectReq := fmt.Sprintf("CONNECT %s HTTP/1.1\r\nHost: %s\r\n%s\r\n", targetAddr, targetAddr, authHeader)
-			if _, err := upConn.Write([]byte(connectReq)); err != nil {
-				_ = upConn.Close()
-				return nil, err
-			}
-			ubr := bufio.NewReader(upConn)
-			resp, err := http.ReadResponse(ubr, &http.Request{Method: http.MethodConnect})
-			if err != nil {
-				_ = upConn.Close()
-				return nil, err
-			}
-			_ = resp.Body.Close()
-			if resp.StatusCode != 200 {
-				_ = upConn.Close()
-				return nil, fmt.Errorf("上游代理 CONNECT 返回 %d", resp.StatusCode)
-			}
-			return upConn, nil
 		}
 	}
 
 	d := &net.Dialer{Timeout: 10 * time.Second}
-	return d.DialContext(ctx, "tcp", targetAddr)
+	conn, err := d.DialContext(ctx, "tcp", targetAddr)
+	return conn, "direct", err
 }
 
 func (s *Server) tunnelDirect(clientConn net.Conn, br *bufio.Reader, targetAddr string) {
-	if !strings.Contains(targetAddr, ":") {
-		targetAddr += ":443"
+	if _, _, err := net.SplitHostPort(targetAddr); err != nil {
+		targetAddr = net.JoinHostPort(targetAddr, "443")
 	}
-	upConn, err := s.dialUpstream(context.Background(), targetAddr)
+	started := time.Now()
+	upConn, via, err := s.dialUpstreamWithVia(context.Background(), targetAddr)
+	ms := time.Since(started).Milliseconds()
 	if err != nil {
+		s.mu.Lock()
+		s.stats.TunnelFailures++
+		s.mu.Unlock()
+		s.writeTrace("TUNNEL_FAIL host=%s via=%s ms=%d err=%q", targetAddr, via, ms, err.Error())
 		_, _ = clientConn.Write([]byte("HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"))
 		return
 	}
 	defer upConn.Close()
 
+	s.mu.Lock()
+	s.stats.Requests++
+	s.stats.TunnelHits++
+	s.mu.Unlock()
+	s.writeTrace("TUNNEL_OPEN host=%s via=%s ms=%d", targetAddr, via, ms)
+
 	_, _ = clientConn.Write([]byte("HTTP/1.1 200 Connection Established\r\n\r\n"))
-	if n := br.Buffered(); n > 0 {
-		buf := make([]byte, n)
-		_, _ = io.ReadFull(br, buf)
-		_, _ = upConn.Write(buf)
-	}
-	relayBidirectional(clientConn, upConn)
+	relayBidirectional(&bufferedConn{Conn: clientConn, r: br}, upConn)
 }
 
 func (s *Server) forwardPlainHTTP(clientConn net.Conn, br *bufio.Reader, req *http.Request) {
@@ -665,15 +729,25 @@ func (s *Server) forwardPlainHTTP(clientConn net.Conn, br *bufio.Reader, req *ht
 	if host == "" {
 		return
 	}
-	if !strings.Contains(host, ":") {
-		host += ":80"
+	if _, _, err := net.SplitHostPort(host); err != nil {
+		host = net.JoinHostPort(host, "80")
 	}
-	upConn, err := s.dialUpstream(context.Background(), host)
+	upConn, via, err := s.dialUpstreamWithVia(context.Background(), host)
 	if err != nil {
+		s.mu.Lock()
+		s.stats.TunnelFailures++
+		s.mu.Unlock()
+		s.writeTrace("PLAIN_HTTP_FAIL host=%s via=%s err=%q", host, via, err.Error())
 		_, _ = clientConn.Write([]byte("HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"))
 		return
 	}
 	defer upConn.Close()
+
+	s.mu.Lock()
+	s.stats.Requests++
+	s.stats.TunnelHits++
+	s.mu.Unlock()
+	s.writeTrace("PLAIN_HTTP host=%s via=%s method=%s", host, via, req.Method)
 
 	req.RequestURI = ""
 	if req.URL != nil && req.URL.IsAbs() {
@@ -682,10 +756,12 @@ func (s *Server) forwardPlainHTTP(clientConn net.Conn, br *bufio.Reader, req *ht
 	}
 	req.Header.Del("Proxy-Connection")
 	req.Header.Del("Proxy-Authorization")
+	req.Close = true
+	req.Header.Set("Connection", "close")
 	if err := req.Write(upConn); err != nil {
 		return
 	}
-	relayBidirectional(clientConn, upConn)
+	relayBidirectional(&bufferedConn{Conn: clientConn, r: br}, upConn)
 }
 
 func (s *Server) handleTargetMITM(clientConn net.Conn, br *bufio.Reader) {
@@ -769,6 +845,7 @@ func (s *Server) handleTargetMITM(clientConn net.Conn, br *bufio.Reader) {
 		isEffects := effectsPathRe.MatchString(path)
 		isGameClient := gameClientPathRe.MatchString(path)
 		isProgItems := progItemsPathRe.MatchString(path)
+		isProgInventory := progInventoryPathRe.MatchString(path)
 
 		reqAE := req.Header.Get("Accept-Encoding")
 		reqCC := req.Header.Get("Cache-Control")
@@ -866,7 +943,7 @@ func (s *Server) handleTargetMITM(clientConn net.Conn, br *bufio.Reader) {
 			_, _ = tlsClient.Write([]byte("HTTP/1.1 100 Continue\r\n\r\n"))
 			upReq.Header.Del("Expect")
 		}
-		if req.Method == http.MethodGet && (isStatus || isWarInfo || isEffects || isGameClient || isProgItems) {
+		if req.Method == http.MethodGet && (isStatus || isWarInfo || isEffects || isGameClient || isProgItems || isProgInventory) {
 			upReq.Header.Del("If-None-Match")
 			upReq.Header.Del("If-Modified-Since")
 			upReq.Header.Del("If-Match")
@@ -907,8 +984,8 @@ func (s *Server) handleTargetMITM(clientConn net.Conn, br *bufio.Reader) {
 		outBody := rawBody
 		rebuilt := false
 
-		if resp.StatusCode == http.StatusOK && req.Method == http.MethodGet && (isStatus || isWarInfo || isEffects || isGameClient || isProgItems) {
-			if isStatus || isEffects || isProgItems {
+		if resp.StatusCode == http.StatusOK && req.Method == http.MethodGet && (isStatus || isWarInfo || isEffects || isGameClient || isProgItems || isProgInventory) {
+			if isStatus || isEffects || isProgItems || isProgInventory {
 				stripResponseCacheHeaders(resp)
 			}
 			plain, wasGz, errGz := maybeGunzip(rawBody, resp.Header.Get("Content-Encoding"))
@@ -924,6 +1001,19 @@ func (s *Server) handleTargetMITM(clientConn net.Conn, br *bufio.Reader) {
 				switch {
 				case isProgItems:
 					patched, changed := s.handleProgressionItemsRewrite(plain)
+					if changed {
+						outBody = patched
+						rebuilt = true
+						if wasGz {
+							resp.Header.Del("Content-Encoding")
+						}
+						resp.TransferEncoding = nil
+						resp.Header.Del("Transfer-Encoding")
+						resp.Header.Set("Content-Length", strconv.Itoa(len(outBody)))
+						resp.ContentLength = int64(len(outBody))
+					}
+				case isProgInventory:
+					patched, changed := s.handleProgressionInventoryRewrite(plain)
 					if changed {
 						outBody = patched
 						rebuilt = true
@@ -1115,35 +1205,128 @@ func stripResponseCacheHeaders(resp *http.Response) {
 }
 
 func (s *Server) handleProgressionItemsRewrite(plain []byte) ([]byte, bool) {
+	s.syncPlanFromDiskIfChanged()
+
+	// Always observe live progression category IDs from the original upstream payload
+	// before any synthetic or armory rows are appended.
+	if liveItems, liveAtts, obsErr := ExtractProgressionIDs(plain); obsErr == nil && (len(liveItems) > 0 || len(liveAtts) > 0) {
+		s.mu.Lock()
+		s.armoryItemIDs = liveItems
+		s.armoryAttachmentIDs = liveAtts
+		s.mu.Unlock()
+	}
+
 	s.mu.RLock()
+	plan := s.plan.Clone()
 	disableExt := s.settings.DisableExtendedStratagems
 	s.mu.RUnlock()
-	if disableExt {
+
+	cur := plain
+	armoryAdded := 0
+	armoryMissing := 0
+	if plan.Armory.Enabled && plan.Armory.HasAnyUnlock() {
+		patchedArmory, aAdded, aMissing, aErr := RewriteArmoryCatalog(cur, plan.Armory, catalog.LoadArmory())
+		s.mu.Lock()
+		s.stats.ArmoryItemsHits++
+		s.stats.ArmoryItemsAdded = aAdded
+		s.stats.ArmoryMissingTemplates = aMissing
+		if aErr != nil {
+			s.stats.LastMessage = "军械库物品目录补齐跳过: " + aErr.Error()
+			s.appendLogLocked(s.stats.LastMessage)
+		}
+		s.mu.Unlock()
+		if aErr == nil {
+			armoryAdded = aAdded
+			armoryMissing = aMissing
+			if aAdded > 0 {
+				cur = patchedArmory
+			}
+		}
+	}
+
+	extAdded := 0
+	if !disableExt {
+		patchedExt, added, err := RewriteProgressionItems(cur, catalog.SyntheticStratagems())
+		if err != nil {
+			s.mu.Lock()
+			s.stats.LastMessage = "扩展战备物品目录注入跳过: " + err.Error()
+			s.appendLogLocked(s.stats.LastMessage)
+			s.mu.Unlock()
+		} else {
+			s.mu.Lock()
+			s.stats.ItemsCatalogReady = true
+			s.mu.Unlock()
+			if added > 0 {
+				extAdded = added
+				cur = patchedExt
+			}
+		}
+	}
+
+	if armoryAdded > 0 || extAdded > 0 {
+		s.mu.Lock()
+		s.stats.ProgItemsRewrites++
+		switch {
+		case armoryAdded > 0 && extAdded > 0:
+			s.stats.LastMessage = fmt.Sprintf("已改写物品目录（军械库 +%d 项，扩展战备 +%d 项）", armoryAdded, extAdded)
+		case armoryAdded > 0:
+			if armoryMissing > 0 {
+				s.stats.LastMessage = fmt.Sprintf("军械库物品目录已补齐 +%d 项（另有 %d 项缺少模板）", armoryAdded, armoryMissing)
+			} else {
+				s.stats.LastMessage = fmt.Sprintf("军械库物品目录已补齐 +%d 项", armoryAdded)
+			}
+		default:
+			s.stats.LastMessage = fmt.Sprintf("已注册扩展战备物品目录 (+%d 项，支持全战备 15 秒热配发)", extAdded)
+		}
+		s.appendLogLocked(s.stats.LastMessage)
+		s.mu.Unlock()
+		s.writeTrace("PROG_ITEMS_REWRITE armoryAdded=%d armoryMissing=%d extAdded=%d", armoryAdded, armoryMissing, extAdded)
+		go s.notify()
+		return cur, true
+	}
+
+	go s.notify()
+	return plain, false
+}
+
+func (s *Server) handleProgressionInventoryRewrite(plain []byte) ([]byte, bool) {
+	s.syncPlanFromDiskIfChanged()
+
+	s.mu.RLock()
+	plan := s.plan.Clone()
+	itemIDs := s.armoryItemIDs
+	attIDs := s.armoryAttachmentIDs
+	s.mu.RUnlock()
+
+	if !plan.Armory.Enabled || !plan.Armory.HasAnyUnlock() {
 		return plain, false
 	}
 
-	patched, added, err := RewriteProgressionItems(plain, catalog.SyntheticStratagems())
-	s.mu.Lock()
+	patched, added, err := RewriteArmoryInventory(plain, plan.Armory, catalog.LoadArmory(), itemIDs, attIDs)
 	if err != nil {
-		s.stats.LastMessage = "扩展战备物品目录注入跳过: " + err.Error()
+		s.mu.Lock()
+		s.stats.LastMessage = "军械库库存改写跳过: " + err.Error()
 		s.appendLogLocked(s.stats.LastMessage)
 		s.mu.Unlock()
 		go s.notify()
 		return plain, false
 	}
-	s.stats.ItemsCatalogReady = true
+
+	digest := plan.Armory.Digest()
+	s.mu.Lock()
+	s.stats.ArmoryInventoryHits++
+	s.stats.ArmoryInventoryAdded = added
+	s.stats.AppliedArmoryDigest = digest
 	if added > 0 {
-		s.stats.ProgItemsRewrites++
-		s.stats.LastMessage = fmt.Sprintf("已注册扩展战备物品目录 (+%d 项，支持全战备 15 秒热配发)", added)
-		s.appendLogLocked(s.stats.LastMessage)
-		s.mu.Unlock()
-		s.writeTrace("PROG_ITEMS_REWRITE added=%d", added)
-		go s.notify()
-		return patched, true
+		s.stats.LastMessage = fmt.Sprintf("已应用军械库装备解锁 (+%d 项注入本地库存)", added)
+	} else {
+		s.stats.LastMessage = "已读取本地库存（所选解锁装备均已拥有）"
 	}
+	s.appendLogLocked(s.stats.LastMessage)
 	s.mu.Unlock()
+	s.writeTrace("PROG_INVENTORY_REWRITE added=%d digest=%s", added, shortDigest(digest))
 	go s.notify()
-	return plain, false
+	return patched, added > 0
 }
 
 func (s *Server) handleEffectsRewrite(plain []byte) ([]byte, bool) {
@@ -1431,8 +1614,8 @@ func relayBidirectional(a, b net.Conn) {
 	cp := func(dst, src net.Conn) {
 		defer wg.Done()
 		_, _ = io.Copy(dst, src)
-		if tc, ok := dst.(*net.TCPConn); ok {
-			_ = tc.CloseWrite()
+		if cw, ok := dst.(interface{ CloseWrite() error }); ok {
+			_ = cw.CloseWrite()
 		}
 	}
 	go cp(a, b)
@@ -1447,6 +1630,13 @@ type bufferedConn struct {
 
 func (b *bufferedConn) Read(p []byte) (int, error) {
 	return b.r.Read(p)
+}
+
+func (b *bufferedConn) CloseWrite() error {
+	if cw, ok := b.Conn.(interface{ CloseWrite() error }); ok {
+		return cw.CloseWrite()
+	}
+	return nil
 }
 
 // Keep unused json import referenced if needed

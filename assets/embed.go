@@ -8,6 +8,9 @@ var WarCatalogJSON []byte
 //go:embed stratagems.json
 var StratagemsJSON []byte
 
+//go:embed armory_catalog.json
+var ArmoryCatalogJSON []byte
+
 //go:embed war_info.json
 var WarInfoJSON []byte
 

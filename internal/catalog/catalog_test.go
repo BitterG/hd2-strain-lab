@@ -493,3 +493,40 @@ func TestPlanetMetadataAndLiveRegionMerge(t *testing.T) {
 		t.Fatalf("unexpected merged live region status for Equality-on-Sea: %+v", eq)
 	}
 }
+
+func TestLoadArmoryCatalog(t *testing.T) {
+	cat := LoadArmory()
+	if cat.PrimaryCount != 59 {
+		t.Fatalf("expected PrimaryCount=59, got %d", cat.PrimaryCount)
+	}
+	if cat.SecondaryCount != 28 {
+		t.Fatalf("expected SecondaryCount=28, got %d", cat.SecondaryCount)
+	}
+	if cat.ThrowableCount != 27 {
+		t.Fatalf("expected ThrowableCount=27, got %d", cat.ThrowableCount)
+	}
+	if len(cat.UnlockableWeapons) != 114 {
+		t.Fatalf("expected 114 unlockable weapons, got %d", len(cat.UnlockableWeapons))
+	}
+	wantPreview := []uint32{0x324A1CE2, 0x5F1683DB, 0x90C07F12, 0xF1D1D664, 0xF3EB6203}
+	if !slices.Equal(cat.PreviewStratagemIDs, wantPreview) {
+		t.Fatalf("expected PreviewStratagemIDs=%v, got %v", wantPreview, cat.PreviewStratagemIDs)
+	}
+	if len(cat.ProgressionItemIDs[3]) <= 400 {
+		t.Fatalf("expected >400 armor/helmet/cape items (cat 3), got %d", len(cat.ProgressionItemIDs[3]))
+	}
+	if len(cat.ProgressionItemIDs[5]) < 30 {
+		t.Fatalf("expected >=30 boosters (cat 5), got %d", len(cat.ProgressionItemIDs[5]))
+	}
+	if len(cat.ProgressionItemIDs[11]) < 100 {
+		t.Fatalf("expected >=100 stratagem licenses (cat 11), got %d", len(cat.ProgressionItemIDs[11]))
+	}
+	if len(cat.AttachmentUnlockIDs) <= 30 {
+		t.Fatalf("expected >30 weapons with attachment licenses, got %d", len(cat.AttachmentUnlockIDs))
+	}
+	// Verify display name formatting avoids duplicate model code prefix
+	lib, ok := cat.WeaponsByID[2852344585]
+	if !ok || lib.DisplayName() != "AR-23 解放者" {
+		t.Fatalf("unexpected Liberator entry: ok=%v name=%q", ok, lib.DisplayName())
+	}
+}

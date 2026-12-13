@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"bufio"
 	"bytes"
 	"compress/gzip"
 	"crypto/rand"
@@ -12,12 +13,14 @@ import (
 	"fmt"
 	"io"
 	"math/big"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -1086,5 +1089,389 @@ func TestProxyE2EFullTemporaryStratagemsThreeEndpointChain(t *testing.T) {
 	}
 	if !hasPlanetEffect(stDoc2, 1, 9002) || !hasPlanetEffect(stDoc2, 78, 9002) || hasPlanetEffect(stDoc2, 78, 9001) {
 		t.Fatalf("expected hot-reloaded #9002 globally without #9001, got %v", stDoc2["planetActiveEffects"])
+	}
+}
+
+func TestProxyE2EArmoryUnlockEndpointsAndCoexistence(t *testing.T) {
+	profileDir := t.TempDir()
+	cm, err := certs.NewManager(profileDir)
+	if err != nil {
+		t.Fatalf("NewManager failed: %v", err)
+	}
+
+	var sawItemsIfNoneMatch, sawInvIfNoneMatch bool
+	upCert, upPool := makeUpstreamTestCert(t)
+	upstream := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("ETag", `"v1"`)
+		switch {
+		case r.URL.Path == "/api/Progression/items" && r.Method == http.MethodGet:
+			if r.Header.Get("If-None-Match") != "" {
+				sawItemsIfNoneMatch = true
+			}
+			_, _ = w.Write([]byte(`[
+				{"itemId":2852344585,"mixId":2852344585,"progressionCategory":1,"tags":[10]},
+				{"itemId":3866352840,"mixId":3866352840,"progressionCategory":1,"tags":[11]},
+				{"itemId":9696495,"mixId":9696495,"progressionCategory":3,"tags":[]},
+				{"itemId":196883860,"mixId":196883860,"progressionCategory":5,"tags":[]},
+				{"itemId":1238358532,"parentId":2474408748,"mixId":700547364,"isConsumable":true,"requiredLevel":0,"progressionCategory":10,"tags":[1342306118],"requiredItems":[],"buyPrice":[],"sellPrice":[]},
+				{"itemId":2474408748,"mixId":2474408748,"isConsumable":false,"requiredLevel":0,"progressionCategory":11,"tags":[],"requiredItems":[],"buyPrice":[],"sellPrice":[]}
+			]`))
+		case r.URL.Path == "/api/Progression/Items/Customize/v2":
+			_, _ = w.Write([]byte(`[{"untouched":true}]`))
+		case r.URL.Path == "/api/Progression/inventory" && r.Method == http.MethodGet:
+			if r.Header.Get("If-None-Match") != "" {
+				sawInvIfNoneMatch = true
+			}
+			_, _ = w.Write([]byte(`{"items":[{"mixId":1,"amount":5,"isDiscovered":true}],"loadouts":[{"id":7}]}`))
+		case r.URL.Path == "/api/Progression/inventory" && r.Method == http.MethodPut:
+			_, _ = w.Write([]byte(`{"items":[{"mixId":1,"amount":5,"isDiscovered":true}]}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	upstream.TLS = &tls.Config{Certificates: []tls.Certificate{upCert}}
+	upstream.StartTLS()
+	defer upstream.Close()
+
+	plan := config.Plan{
+		Schema: 2,
+		Armory: config.ArmoryPlan{
+			Enabled:          true,
+			UnlockPrimary:    true,
+			UnlockStratagems: true,
+			UnlockArmor:      true,
+			UnlockBoosters:   true,
+		},
+	}
+	// Coexistence with default DisableExtendedStratagems=false!
+	srv := NewServer(cm, plan, config.DefaultSettings(), nil, nil)
+	srv.testUpstreamAddr = strings.TrimPrefix(upstream.URL, "https://")
+	srv.testRootCAs = upPool
+
+	port, err := srv.Start()
+	if err != nil {
+		t.Fatalf("proxy Start failed: %v", err)
+	}
+	defer srv.Stop()
+
+	caBytes, err := os.ReadFile(cm.CACertPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	clientPool := x509.NewCertPool()
+	clientPool.AppendCertsFromPEM(caBytes)
+	proxyURL, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", port))
+	client := &http.Client{
+		Transport: &http.Transport{
+			Proxy:           http.ProxyURL(proxyURL),
+			TLSClientConfig: &tls.Config{RootCAs: clientPool},
+		},
+		Timeout: 10 * time.Second,
+	}
+
+	// 1. GET /api/Progression/items?refresh=1 strips If-None-Match and registers both Armory weapons/Buzzards & extended temp stratagems
+	reqItems, _ := http.NewRequest(http.MethodGet, "https://"+certs.TargetHost+"/api/Progression/items?refresh=1", nil)
+	reqItems.Header.Set("If-None-Match", `"old"`)
+	respItems, err := client.Do(reqItems)
+	if err != nil {
+		t.Fatalf("GET /api/Progression/items failed: %v", err)
+	}
+	itemsBody, _ := io.ReadAll(respItems.Body)
+	_ = respItems.Body.Close()
+	if sawItemsIfNoneMatch {
+		t.Fatalf("expected If-None-Match stripped on /api/Progression/items")
+	}
+	if respItems.Header.Get("ETag") != "" {
+		t.Fatalf("expected ETag stripped on rewritten /api/Progression/items")
+	}
+	if bytes.Contains(itemsBody, []byte("e+")) || bytes.Contains(itemsBody, []byte("E+")) {
+		t.Fatalf("unexpected scientific notation in E2E items response")
+	}
+	var itemRows []map[string]any
+	decI := json.NewDecoder(bytes.NewReader(itemsBody))
+	decI.UseNumber()
+	if err := decI.Decode(&itemRows); err != nil {
+		t.Fatalf("decode items response failed: %v", err)
+	}
+	mixCounts := make(map[uint32]int, len(itemRows))
+	rowByMix := make(map[uint32]map[string]any, len(itemRows))
+	for _, r := range itemRows {
+		if mid, ok := asUint32(r["mixId"]); ok {
+			mixCounts[mid]++
+			rowByMix[mid] = r
+		}
+	}
+	// Verify no duplicate Buzzard rows and Shear primary weapon cloned
+	if mixCounts[0x7DE53646] != 1 {
+		t.Fatalf("expected Shear primary 0x7DE53646 cloned once, got %d", mixCounts[0x7DE53646])
+	}
+	if mixCounts[0x90C07F12] != 1 {
+		t.Fatalf("expected Buzzard Mini-Nuke 0x90C07F12 once without duplication, got %d", mixCounts[0x90C07F12])
+	}
+	if cons, _ := rowByMix[0x90C07F12]["isConsumable"].(bool); !cons {
+		t.Fatalf("expected Armory-unlocked Buzzard Mini-Nuke isConsumable=true, got %v", rowByMix[0x90C07F12])
+	}
+	if mixCounts[BuzzardRearmItemID] != 1 {
+		t.Fatalf("expected BuzzardRearmItemID registered once, got %d", mixCounts[BuzzardRearmItemID])
+	}
+	// Non-Armory extended temp stratagem (e.g. SOS Beacon 3193487269) remains cleanly isolated
+	if sos := rowByMix[3193487269]; sos == nil {
+		t.Fatalf("expected extended temp stratagem SOS Beacon registered")
+	} else if _, hasP := sos["parentId"]; hasP {
+		t.Fatalf("expected SOS Beacon parentless, got %v", sos["parentId"])
+	}
+
+	// 2. GET /api/Progression/inventory?refresh=1 injects primary weapons, live stratagem licenses + Buzzards, armor, boosters
+	reqInv, _ := http.NewRequest(http.MethodGet, "https://"+certs.TargetHost+"/api/Progression/inventory?refresh=1", nil)
+	reqInv.Header.Set("If-None-Match", `"old-inv"`)
+	respInv, err := client.Do(reqInv)
+	if err != nil {
+		t.Fatalf("GET /api/Progression/inventory failed: %v", err)
+	}
+	invBody, _ := io.ReadAll(respInv.Body)
+	_ = respInv.Body.Close()
+	if sawInvIfNoneMatch {
+		t.Fatalf("expected If-None-Match stripped on /api/Progression/inventory")
+	}
+	invDoc, err := decodeJSONObject(invBody)
+	if err != nil {
+		t.Fatalf("decode inventory failed: %v", err)
+	}
+	invItems, _ := asSlice(invDoc["items"])
+	invByMix := make(map[uint32]map[string]any, len(invItems))
+	for _, r := range invItems {
+		rm := r.(map[string]any)
+		mid, _ := asUint32(rm["mixId"])
+		invByMix[mid] = rm
+	}
+	if amt, _ := asInt(invByMix[1]["amount"]); amt != 5 {
+		t.Fatalf("expected existing owned mixId=1 amount=5 preserved, got %+v", invByMix[1])
+	}
+	for _, want := range []uint32{0x7DE53646, 2852344585, 2474408748, 0x90C07F12, 9696495, 196883860} {
+		if _, ok := invByMix[want]; !ok {
+			t.Fatalf("expected mixId=%d in E2E rewritten inventory", want)
+		}
+	}
+	st := srv.Stats()
+	if st.ArmoryInventoryHits != 1 || st.ArmoryInventoryAdded == 0 || st.AppliedArmoryDigest != plan.Armory.Digest() {
+		t.Fatalf("unexpected armory telemetry stats: %+v", st)
+	}
+
+	// 3. PUT /api/Progression/inventory and GET /api/Progression/Items/Customize/v2 stay untouched
+	reqPut, _ := http.NewRequest(http.MethodPut, "https://"+certs.TargetHost+"/api/Progression/inventory", strings.NewReader(`{}`))
+	respPut, err := client.Do(reqPut)
+	if err != nil {
+		t.Fatalf("PUT inventory failed: %v", err)
+	}
+	putBody, _ := io.ReadAll(respPut.Body)
+	_ = respPut.Body.Close()
+	if string(putBody) != `{"items":[{"mixId":1,"amount":5,"isDiscovered":true}]}` {
+		t.Fatalf("expected PUT inventory untouched, got %s", string(putBody))
+	}
+
+	respCust, err := client.Get("https://" + certs.TargetHost + "/api/Progression/Items/Customize/v2")
+	if err != nil {
+		t.Fatalf("GET Customize/v2 failed: %v", err)
+	}
+	custBody, _ := io.ReadAll(respCust.Body)
+	_ = respCust.Body.Close()
+	if string(custBody) != `[{"untouched":true}]` {
+		t.Fatalf("expected Customize/v2 untouched, got %s", string(custBody))
+	}
+}
+
+func makeHostTestCert(t *testing.T, dnsName string) (tls.Certificate, *x509.CertPool) {
+	t.Helper()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmpl := &x509.Certificate{
+		SerialNumber: big.NewInt(99),
+		Subject:      pkix.Name{CommonName: dnsName},
+		DNSNames:     []string{dnsName},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(24 * time.Hour),
+		KeyUsage:     x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	leaf, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool := x509.NewCertPool()
+	pool.AddCert(leaf)
+	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key, Leaf: leaf}, pool
+}
+
+func TestProxyE2ETunnelDirectPlayFabViaUpstreamProxyAndPlainHTTP(t *testing.T) {
+	profileDir := t.TempDir()
+	cm, err := certs.NewManager(profileDir)
+	if err != nil {
+		t.Fatalf("NewManager failed: %v", err)
+	}
+
+	// 1. Mock PlayFab TLS server with its own cert (NOT signed by our MITM CA).
+	pfCert, pfPool := makeHostTestCert(t, "974a9.playfabapi.com")
+	playfabSrv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/Client/LoginWithSteam" {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"code":200,"status":"OK"}`))
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	playfabSrv.TLS = &tls.Config{Certificates: []tls.Certificate{pfCert}}
+	playfabSrv.StartTLS()
+	defer playfabSrv.Close()
+
+	// 2. Mock plain-HTTP server (standard HTTP/1.1 keep-alive) simulating CRL/OCSP host.
+	plainSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/test.crl" {
+			w.Header().Set("Content-Type", "application/pkix-crl")
+			_, _ = w.Write([]byte("CRL_OK"))
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer plainSrv.Close()
+
+	// 3. Mock upstream HTTP CONNECT proxy (simulating Clash Verge 127.0.0.1:7890).
+	upLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen mock upstream failed: %v", err)
+	}
+	defer upLn.Close()
+
+	var seenMu sync.Mutex
+	var seenTargets []string
+	routes := map[string]string{
+		"974a9.playfabapi.com:443": strings.TrimPrefix(playfabSrv.URL, "https://"),
+		"crl3.digicert.com:80":     strings.TrimPrefix(plainSrv.URL, "http://"),
+	}
+
+	go func() {
+		for {
+			c, err := upLn.Accept()
+			if err != nil {
+				return
+			}
+			go func(client net.Conn) {
+				defer client.Close()
+				br := bufio.NewReader(client)
+				req, err := http.ReadRequest(br)
+				if err != nil || req.Method != http.MethodConnect {
+					return
+				}
+				seenMu.Lock()
+				seenTargets = append(seenTargets, req.Host)
+				seenMu.Unlock()
+
+				dest, ok := routes[strings.ToLower(req.Host)]
+				if !ok {
+					_, _ = client.Write([]byte("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n"))
+					return
+				}
+				backend, err := net.DialTimeout("tcp", dest, 3*time.Second)
+				if err != nil {
+					_, _ = client.Write([]byte("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n"))
+					return
+				}
+				defer backend.Close()
+				_, _ = client.Write([]byte("HTTP/1.1 200 Connection Established\r\n\r\n"))
+				relayBidirectional(&bufferedConn{Conn: client, r: br}, backend)
+			}(c)
+		}
+	}()
+
+	settings := config.DefaultSettings()
+	settings.UseUpstreamProxy = true
+	settings.UpstreamProxyURL = "http://" + upLn.Addr().String()
+	srv := NewServer(cm, config.Plan{Schema: 2}, settings, nil, nil)
+	port, err := srv.Start()
+	if err != nil {
+		t.Fatalf("proxy Start failed: %v", err)
+	}
+	defer srv.Stop()
+
+	localProxyURL, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", port))
+	// Trust ONLY PlayFab's cert (NOT our MITM CA) to prove end-to-end TLS passthrough!
+	client := &http.Client{
+		Transport: &http.Transport{
+			Proxy:           http.ProxyURL(localProxyURL),
+			TLSClientConfig: &tls.Config{RootCAs: pfPool},
+		},
+		Timeout: 5 * time.Second,
+	}
+
+	// Test A: PlayFab HTTPS login tunnels untouched through local proxy -> mock upstream proxy -> PlayFab TLS.
+	respPF, err := client.Post("https://974a9.playfabapi.com/Client/LoginWithSteam", "application/json", strings.NewReader(`{"TitleId":"974A9"}`))
+	if err != nil {
+		t.Fatalf("PlayFab POST via proxy failed: %v", err)
+	}
+	pfBody, _ := io.ReadAll(respPF.Body)
+	_ = respPF.Body.Close()
+	if respPF.StatusCode != 200 || !strings.Contains(string(pfBody), `"status":"OK"`) {
+		t.Fatalf("unexpected PlayFab response: status=%d body=%s", respPF.StatusCode, string(pfBody))
+	}
+
+	// Test B: Plain HTTP GET completes rapidly without keep-alive hang via mock upstream proxy.
+	startPlain := time.Now()
+	respPlain, err := client.Get("http://crl3.digicert.com/test.crl")
+	if err != nil {
+		t.Fatalf("plain HTTP GET via proxy failed: %v", err)
+	}
+	plainBody, _ := io.ReadAll(respPlain.Body)
+	_ = respPlain.Body.Close()
+	if time.Since(startPlain) > 2*time.Second {
+		t.Fatalf("plain HTTP GET took too long (%v), possible keep-alive hang", time.Since(startPlain))
+	}
+	if respPlain.StatusCode != 200 || string(plainBody) != "CRL_OK" {
+		t.Fatalf("unexpected plain HTTP response: status=%d body=%q", respPlain.StatusCode, string(plainBody))
+	}
+
+	// Test C: Loopback CRL URL via local proxy bypasses mock upstream proxy and dials directly.
+	crlURL := srv.Stats().CRLURL
+	if crlURL == "" {
+		t.Fatalf("expected non-empty CRLURL")
+	}
+	respCRL, err := client.Get(crlURL)
+	if err != nil {
+		t.Fatalf("loopback CRL GET via proxy failed: %v", err)
+	}
+	_, _ = io.ReadAll(respCRL.Body)
+	_ = respCRL.Body.Close()
+	if respCRL.StatusCode != 200 {
+		t.Fatalf("expected 200 from local CRL server, got %d", respCRL.StatusCode)
+	}
+
+	seenMu.Lock()
+	gotTargets := append([]string(nil), seenTargets...)
+	seenMu.Unlock()
+
+	hasPF := false
+	hasCRL := false
+	for _, tgt := range gotTargets {
+		if strings.EqualFold(tgt, "974a9.playfabapi.com:443") {
+			hasPF = true
+		}
+		if strings.EqualFold(tgt, "crl3.digicert.com:80") {
+			hasCRL = true
+		}
+		if strings.HasPrefix(tgt, "127.0.0.1:") || strings.HasPrefix(strings.ToLower(tgt), "localhost:") {
+			t.Fatalf("expected loopback target to bypass upstream proxy, but upstream saw %q", tgt)
+		}
+	}
+	if !hasPF || !hasCRL {
+		t.Fatalf("expected mock upstream to see PlayFab and plain HTTP targets, got %v", gotTargets)
+	}
+	st := srv.Stats()
+	if st.TunnelHits < 3 || st.TunnelFailures != 0 {
+		t.Fatalf("unexpected tunnel telemetry: %+v", st)
 	}
 }

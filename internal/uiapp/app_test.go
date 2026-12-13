@@ -1465,5 +1465,80 @@ func TestUIVersionBadgeAndNonBlockingUpdatePopup(t *testing.T) {
 	}
 }
 
+func TestUIViewArmoryUnlockTab(t *testing.T) {
+	prof := t.TempDir()
+	t.Setenv("HD2_MY_CPV_PROFILE", prof)
+
+	app, err := NewApp()
+	if err != nil {
+		t.Fatalf("NewApp failed: %v", err)
+	}
+	defer app.stopProxy()
+
+	tt := ui.NewTester(app.View, 1380, 860)
+
+	// 1. Switch to 装备解锁 tab
+	if err := tt.Click("装备解锁"); err != nil {
+		t.Fatalf("click 装备解锁 tab failed: %v", err)
+	}
+	if app.rightTab != 1 || !tt.HasText("本地军械库装备解锁") {
+		t.Fatalf("expected rightTab=1 and armory panel visible, rightTab=%d texts=%v", app.rightTab, tt.Texts())
+	}
+
+	// 2. Click 一键全开六大类 -> enables all 6 core categories and persists to war-targets.json
+	if err := tt.Click("一键全开六大类"); err != nil {
+		t.Fatalf("click 一键全开六大类 failed: %v", err)
+	}
+	if !app.plan.Armory.Enabled ||
+		!app.plan.Armory.UnlockPrimary ||
+		!app.plan.Armory.UnlockSecondary ||
+		!app.plan.Armory.UnlockThrowable ||
+		!app.plan.Armory.UnlockStratagems ||
+		!app.plan.Armory.UnlockArmor ||
+		!app.plan.Armory.UnlockBoosters {
+		t.Fatalf("expected all 6 core categories enabled, got %+v", app.plan.Armory)
+	}
+	if !tt.HasText("装备解锁已开") {
+		t.Fatalf("expected header badge 装备解锁已开 when armory enabled")
+	}
+
+	// 3. Clear all, then toggle individual weapon row (AR-23 解放者)
+	if err := tt.Click("清空并关闭"); err != nil {
+		t.Fatalf("click 清空并关闭 failed: %v", err)
+	}
+	if app.plan.Armory.Enabled || app.plan.Armory.HasAnyUnlock() {
+		t.Fatalf("expected armory cleared, got %+v", app.plan.Armory)
+	}
+	if err := tt.Click("护甲 (全部护甲 / 头盔 / 披风，427 项)"); err != nil {
+		t.Fatalf("click armor checkbox failed: %v", err)
+	}
+	if err := tt.Click("强化 (全部强化增益，30 项)"); err != nil {
+		t.Fatalf("click boosters checkbox failed: %v", err)
+	}
+	if err := tt.Click("AR-23 解放者"); err != nil {
+		t.Fatalf("click AR-23 解放者 failed: %v", err)
+	}
+	if !app.plan.Armory.Enabled || !app.plan.Armory.UnlockArmor || !app.plan.Armory.UnlockBoosters || !slices.Contains(app.plan.Armory.Items, uint32(2852344585)) {
+		t.Fatalf("unexpected armory plan after individual toggles: %+v", app.plan.Armory)
+	}
+
+	// 4. Verify persistence to war-targets.json across reload
+	reloaded, err := config.LoadPlan(prof)
+	if err != nil {
+		t.Fatalf("LoadPlan failed: %v", err)
+	}
+	if !reloaded.Armory.Enabled || !reloaded.Armory.UnlockArmor || !reloaded.Armory.UnlockBoosters || !slices.Contains(reloaded.Armory.Items, uint32(2852344585)) {
+		t.Fatalf("expected persisted armory config after reload, got %+v", reloaded.Armory)
+	}
+
+	// 5. Clicking top header proxy button navigates directly to 代理下发与连接 (tab 2)
+	if err := tt.Click("● 代理未启动"); err != nil {
+		t.Fatalf("click hdr-proxy button failed: %v", err)
+	}
+	if app.rightTab != 2 || !tt.HasText("代理服务与配置下发") {
+		t.Fatalf("expected hdr-proxy button to open proxy tab (rightTab=2), got rightTab=%d", app.rightTab)
+	}
+}
+
 
 

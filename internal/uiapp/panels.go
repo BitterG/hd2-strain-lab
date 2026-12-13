@@ -326,11 +326,14 @@ func (a *App) buildConsoleCard(c *ui.Context, winW float32) {
 		})
 		a.attachPanelDrag(dragBar, PanelConsole, winW)
 
-		ui.Segmented(c.Key("right-tabs"), &a.rightTab, "星球变种配置", "代理下发与连接").FillWidth()
+		ui.Segmented(c.Key("right-tabs"), &a.rightTab, "星球变种配置", "装备解锁", "代理下发与连接").FillWidth()
 
-		if a.rightTab == 0 {
+		switch a.rightTab {
+		case 0:
 			a.buildVariantTab(c)
-		} else {
+		case 1:
+			a.buildArmoryTab(c)
+		default:
 			a.buildProxyTab(c)
 		}
 	})
@@ -1475,6 +1478,9 @@ func (a *App) buildProxyTab(c *ui.Context) {
 					if st.ProgItemsRewrites > 0 {
 						ui.Textf(c, "物品表注册: %d", st.ProgItemsRewrites).FontSize(a.fs(11)).TextColor(CyanBright)
 					}
+					if st.ArmoryInventoryHits > 0 {
+						ui.Textf(c, "装备解锁: +%d", st.ArmoryInventoryAdded).FontSize(a.fs(11)).TextColor(GreenOK)
+					}
 					ui.Textf(c, "目录数: %d", st.CatalogCount).FontSize(a.fs(11)).TextColor(TextDim)
 					if st.Running {
 						if !a.settings.DisableExtendedStratagems {
@@ -1672,11 +1678,21 @@ func (a *App) buildProxyTab(c *ui.Context) {
 
 				changed := false
 				if ui.Checkbox(c.Key("chk-up"), &a.settings.UseUpstreamProxy, "经由上游 HTTP 代理访问游戏 API（配合加速器）").Changed() {
+					config.ResetProxyDetectCache()
 					changed = true
 				}
 				if a.settings.UseUpstreamProxy {
 					if ui.TextInput(c.Key("in-up"), &a.settings.UpstreamProxyURL).Placeholder("例如 http://127.0.0.1:7890").FillWidth().Changed() {
+						config.ResetProxyDetectCache()
 						changed = true
+					}
+					resolvedUp := a.settings.EffectiveUpstreamProxyURL()
+					if resolvedUp != "" && strings.TrimSpace(a.settings.UpstreamProxyURL) == "" {
+						ui.Text(c, "当前生效上游代理: "+resolvedUp+"（已自动识别本机代理；PlayFab 与游戏 API 均经此代理转发）").FontSize(a.fs(10.5)).TextColor(GreenOK)
+					} else if resolvedUp != "" {
+						ui.Text(c, "当前生效上游代理: "+resolvedUp+"（PlayFab 与游戏 API 均经此代理转发）").FontSize(a.fs(10.5)).TextColor(GreenOK)
+					} else {
+						ui.Text(c, "未检测到可用的本机 HTTP 代理端口，当前将直连（若使用 UU/雷神等进程模式加速器，请取消勾选此项）").FontSize(a.fs(10.5)).TextColor(ColorTerminids)
 					}
 				}
 				enableExtStrat := !a.settings.DisableExtendedStratagems

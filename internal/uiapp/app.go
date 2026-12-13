@@ -69,13 +69,19 @@ type App struct {
 	planetListState    ui.ListState
 
 	// Right console state
-	rightTab           int // 0=Variants, 1=Proxy
+	rightTab           int // 0=Variants, 1=Armory, 2=Proxy
 	showCampaignCfg    bool
 	effectQuery        string
 	effectGroup        string
 	globalEffectMode   bool
 	stratagemSubFilter int // 0=全部, 1=秃鹫系列, 2=扩展常规, 3=官方原版, 4=任务专属
 	effectListState    ui.ListState
+
+	// Armory equipment unlock tab state
+	armoryQuery         string
+	armorySubFilter     int // 0=全部装备, 1=主武器, 2=副武器, 3=投掷物, 4=实验性战备, 5=已自选
+	armoryCustomIDInput string
+	armoryListState     ui.ListState
 
 	// Draft target being edited for selected planet(s)
 	draft          config.PlanetTarget
@@ -411,6 +417,14 @@ func (a *App) buildHeader(c *ui.Context) {
 			ui.Textf(c, "机器人 %d", counts[catalog.FactionAutomatons]).FontSize(a.fs(11.5)).TextColor(ColorAutomatons)
 			ui.Textf(c, "光能 %d", counts[catalog.FactionIlluminate]).FontSize(a.fs(11.5)).TextColor(ColorIlluminate)
 			ui.Textf(c, "已配置 %d", enabledCount).FontSize(a.fs(11.5)).Bold().TextColor(CyanActive)
+			if a.plan.Armory.Enabled && a.plan.Armory.HasAnyUnlock() {
+				armPill := ui.Box(c.Key("hdr-armory")).Padding(2, 7).Radius(999).Background(GreenOK.Alpha(0.16)).Border(1, GreenOK.Alpha(0.65)).Cursor(ui.CursorPointer).Children(func() {
+					ui.Text(c, "装备解锁已开").FontSize(a.fs(10)).Bold().TextColor(GreenOK)
+				})
+				if armPill.Clicked() {
+					a.rightTab = 1
+				}
+			}
 		})
 
 		ui.Spacer(c)
@@ -447,7 +461,7 @@ func (a *App) buildHeader(c *ui.Context) {
 			pxBtn.TextColor(GreenOK)
 		}
 		if pxBtn.Clicked() {
-			a.rightTab = 1
+			a.rightTab = 2
 		}
 
 		if ui.PrimaryButton(c.Key("hdr-dispatch"), "下发配置").Clicked() {
@@ -1130,6 +1144,11 @@ func (a *App) commitPlan(candidate config.Plan) error {
 	if _, err := config.NormalizeEffectValueOverrides(candidate); err != nil {
 		return err
 	}
+	normArmory, err := config.NormalizeArmory(candidate)
+	if err != nil {
+		return err
+	}
+	candidate.Armory = normArmory
 	if err := config.SavePlan(a.profileDir, candidate); err != nil {
 		return err
 	}
@@ -1229,6 +1248,11 @@ func (a *App) importPlanBytes(raw []byte) error {
 	if _, err := config.NormalizeEffectValueOverrides(p); err != nil {
 		return err
 	}
+	normArmory, err := config.NormalizeArmory(p)
+	if err != nil {
+		return err
+	}
+	p.Armory = normArmory
 	a.plan = p
 	if a.valueOverrideInputs != nil {
 		clear(a.valueOverrideInputs)

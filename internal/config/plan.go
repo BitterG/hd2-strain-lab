@@ -7,13 +7,17 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net"
+	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
-	"syscall"
+	"sync"
+	"time"
+
+	"golang.org/x/sys/windows/registry"
 )
 
 // PlanetTarget represents a single planet's custom variant & campaign override configuration.
@@ -65,6 +69,59 @@ func (t PlanetTarget) Clone() PlanetTarget {
 	return cp
 }
 
+// ArmoryPlan configures local equipment unlock applied on /api/Progression/items
+// and /api/Progression/inventory when the game logs in.
+type ArmoryPlan struct {
+	Enabled           bool     `json:"enabled,omitempty"`
+	UnlockPrimary     bool     `json:"unlock_primary,omitempty"`
+	UnlockSecondary   bool     `json:"unlock_secondary,omitempty"`
+	UnlockThrowable   bool     `json:"unlock_throwable,omitempty"`
+	UnlockStratagems  bool     `json:"unlock_stratagems,omitempty"`
+	UnlockArmor       bool     `json:"unlock_armor,omitempty"`
+	UnlockBoosters    bool     `json:"unlock_boosters,omitempty"`
+	UnlockAttachments bool     `json:"unlock_attachments,omitempty"`
+	Items             []uint32 `json:"items,omitempty"`
+}
+
+// IsZero reports whether no armory unlock option or custom item is set.
+func (a ArmoryPlan) IsZero() bool {
+	return !a.Enabled &&
+		!a.UnlockPrimary &&
+		!a.UnlockSecondary &&
+		!a.UnlockThrowable &&
+		!a.UnlockStratagems &&
+		!a.UnlockArmor &&
+		!a.UnlockBoosters &&
+		!a.UnlockAttachments &&
+		len(a.Items) == 0
+}
+
+// HasAnyUnlock reports whether at least one bulk category or individual item is selected.
+func (a ArmoryPlan) HasAnyUnlock() bool {
+	return a.UnlockPrimary ||
+		a.UnlockSecondary ||
+		a.UnlockThrowable ||
+		a.UnlockStratagems ||
+		a.UnlockArmor ||
+		a.UnlockBoosters ||
+		a.UnlockAttachments ||
+		len(a.Items) > 0
+}
+
+// Clone returns a deep copy of ArmoryPlan.
+func (a ArmoryPlan) Clone() ArmoryPlan {
+	cp := a
+	cp.Items = slices.Clone(a.Items)
+	return cp
+}
+
+// Digest returns a stable SHA-256 hex digest of the armory unlock configuration.
+func (a ArmoryPlan) Digest() string {
+	b, _ := json.Marshal(a)
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}
+
 // Plan is the top-level dispatch plan sent to the proxy.
 type Plan struct {
 	Schema                int            `json:"schema"`
@@ -72,6 +129,7 @@ type Plan struct {
 	GlobalEffects         []int          `json:"global_effects,omitempty"`
 	DisabledGlobalEffects []int          `json:"disabled_global_effects,omitempty"`
 	EffectValueOverrides  map[int]int    `json:"effect_value_overrides,omitempty"`
+	Armory                ArmoryPlan     `json:"armory,omitzero"`
 }
 
 // Clone returns a deep copy of Plan so UI and proxy never share mutable slices or maps.
@@ -80,6 +138,7 @@ func (p Plan) Clone() Plan {
 		Schema:                p.Schema,
 		GlobalEffects:         slices.Clone(p.GlobalEffects),
 		DisabledGlobalEffects: slices.Clone(p.DisabledGlobalEffects),
+		Armory:                p.Armory.Clone(),
 	}
 	if p.Targets != nil {
 		cp.Targets = make([]PlanetTarget, len(p.Targets))
@@ -201,8 +260,24 @@ func DefaultSettings() Settings {
 	}
 }
 
+// IsLoopbackHost reports whether host refers to localhost or any loopback IP address.
+func IsLoopbackHost(host string) bool {
+	h := strings.TrimSpace(host)
+	if strings.HasPrefix(h, "[") && strings.HasSuffix(h, "]") {
+		h = h[1 : len(h)-1]
+	}
+	if i := strings.IndexByte(h, '%'); i >= 0 {
+		h = h[:i]
+	}
+	if strings.EqualFold(h, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(h)
+	return ip != nil && ip.IsLoopback()
+}
+
 // EffectiveUpstreamProxyURL returns the configured upstream proxy URL when UseUpstreamProxy is true,
-// falling back to the Windows system HTTP proxy if UpstreamProxyURL is empty.
+// falling back to an active Windows system HTTP proxy or listening local proxy port if UpstreamProxyURL is empty.
 func (s Settings) EffectiveUpstreamProxyURL() string {
 	if !s.UseUpstreamProxy {
 		return ""
@@ -214,51 +289,133 @@ func (s Settings) EffectiveUpstreamProxyURL() string {
 		}
 		return u
 	}
-	return DetectSystemHTTPProxy()
+	return DetectLocalHTTPProxy()
 }
 
-// DetectSystemHTTPProxy reads the current user's Windows Internet Settings proxy if enabled.
-func DetectSystemHTTPProxy() string {
-	cmd := exec.Command("reg", "query", `HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings`)
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-	out, err := cmd.Output()
+func readInternetSettingsProxy() (bool, string) {
+	k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Internet Settings`, registry.QUERY_VALUE)
 	if err != nil {
-		return ""
+		return false, ""
 	}
-	text := string(out)
-	enabled := false
-	var rawServer string
-	for _, line := range strings.Split(text, "\n") {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "ProxyEnable") && strings.HasSuffix(line, "0x1") {
-			enabled = true
-		} else if strings.HasPrefix(line, "ProxyServer") {
-			if idx := strings.Index(line, "REG_SZ"); idx >= 0 {
-				rawServer = strings.TrimSpace(line[idx+len("REG_SZ"):])
-			}
-		}
+	defer k.Close()
+
+	val, _, err := k.GetIntegerValue("ProxyEnable")
+	enabled := err == nil && val == 1
+
+	rawServer, _, err := k.GetStringValue("ProxyServer")
+	if err != nil {
+		return enabled, ""
 	}
-	if !enabled || rawServer == "" {
-		return ""
+	rawServer = strings.TrimSpace(rawServer)
+	if rawServer == "" {
+		return enabled, ""
 	}
 	if strings.Contains(rawServer, "=") {
-		picked := ""
+		var httpPicked, httpsPicked string
 		for _, part := range strings.Split(rawServer, ";") {
 			part = strings.TrimSpace(part)
 			if v, ok := strings.CutPrefix(part, "http="); ok {
-				picked = strings.TrimSpace(v)
+				httpPicked = strings.TrimSpace(v)
 				break
 			}
+			if v, ok := strings.CutPrefix(part, "https="); ok && httpsPicked == "" {
+				httpsPicked = strings.TrimSpace(v)
+			}
 		}
-		rawServer = picked
+		if httpPicked != "" {
+			rawServer = httpPicked
+		} else {
+			rawServer = httpsPicked
+		}
 	}
 	if rawServer == "" {
-		return ""
+		return enabled, ""
 	}
 	if !strings.Contains(rawServer, "://") {
 		rawServer = "http://" + rawServer
 	}
-	return rawServer
+	return enabled, rawServer
+}
+
+// DetectSystemHTTPProxy reads the current user's Windows Internet Settings proxy if enabled.
+func DetectSystemHTTPProxy() string {
+	enabled, proxyURL := readInternetSettingsProxy()
+	if !enabled || proxyURL == "" {
+		return ""
+	}
+	return proxyURL
+}
+
+var (
+	localProxyCacheMu  sync.Mutex
+	localProxyCacheVal string
+	localProxyCacheExp time.Time
+)
+
+// ResetProxyDetectCache clears the short-lived local HTTP proxy auto-detection cache.
+func ResetProxyDetectCache() {
+	localProxyCacheMu.Lock()
+	localProxyCacheVal = ""
+	localProxyCacheExp = time.Time{}
+	localProxyCacheMu.Unlock()
+}
+
+// DetectLocalHTTPProxy returns an active Windows system HTTP proxy or, when System Proxy is disabled,
+// probes the recorded loopback ProxyServer and common local proxy ports (cached for 3 seconds).
+func DetectLocalHTTPProxy() string {
+	now := time.Now()
+	localProxyCacheMu.Lock()
+	if !localProxyCacheExp.IsZero() && now.Before(localProxyCacheExp) {
+		val := localProxyCacheVal
+		localProxyCacheMu.Unlock()
+		return val
+	}
+	localProxyCacheMu.Unlock()
+
+	val := detectLocalHTTPProxyUncached()
+
+	localProxyCacheMu.Lock()
+	localProxyCacheVal = val
+	localProxyCacheExp = time.Now().Add(3 * time.Second)
+	localProxyCacheMu.Unlock()
+	return val
+}
+
+func detectLocalHTTPProxyUncached() string {
+	enabled, regProxyURL := readInternetSettingsProxy()
+	if enabled && regProxyURL != "" {
+		return regProxyURL
+	}
+	candidates := make([]string, 0, 5)
+	seen := make(map[string]bool, 5)
+	addCandidate := func(addr string) {
+		if addr == "" || seen[addr] {
+			return
+		}
+		seen[addr] = true
+		candidates = append(candidates, addr)
+	}
+	if regProxyURL != "" {
+		if u, err := url.Parse(regProxyURL); err == nil && IsLoopbackHost(u.Hostname()) && u.Port() != "" {
+			addCandidate(net.JoinHostPort(u.Hostname(), u.Port()))
+		}
+	}
+	for _, addr := range []string{
+		"127.0.0.1:7890",
+		"127.0.0.1:7897",
+		"127.0.0.1:10809",
+		"127.0.0.1:10808",
+	} {
+		addCandidate(addr)
+	}
+	for _, addr := range candidates {
+		conn, err := net.DialTimeout("tcp", addr, 120*time.Millisecond)
+		if err == nil {
+			_ = conn.Close()
+			return "http://" + addr
+		}
+	}
+	return ""
 }
 
 // ProfileDir returns the persistent profile directory (%APPDATA%\HD2-Strain-Lab or override),
@@ -470,6 +627,35 @@ func NormalizeEffectValueOverrides(plan Plan) (map[int]int, error) {
 		}
 		out[eid] = val
 	}
+	return out, nil
+}
+
+// NormalizeArmory validates, deduplicates, and sorts ArmoryPlan custom item IDs.
+func NormalizeArmory(plan Plan) (ArmoryPlan, error) {
+	if plan.Schema != 0 && plan.Schema != 2 {
+		return ArmoryPlan{}, fmt.Errorf("不支持的方案版本: %d", plan.Schema)
+	}
+	out := plan.Armory.Clone()
+	if len(out.Items) > 256 {
+		return ArmoryPlan{}, errors.New("自定义解锁装备条目过多 (最多 256 项)")
+	}
+	if len(out.Items) == 0 {
+		out.Items = nil
+		return out, nil
+	}
+	seen := make(map[uint32]bool, len(out.Items))
+	dedup := make([]uint32, 0, len(out.Items))
+	for _, id := range out.Items {
+		if id == 0 {
+			return ArmoryPlan{}, errors.New("解锁装备包含无效物品 ID: 0")
+		}
+		if !seen[id] {
+			seen[id] = true
+			dedup = append(dedup, id)
+		}
+	}
+	slices.Sort(dedup)
+	out.Items = dedup
 	return out, nil
 }
 

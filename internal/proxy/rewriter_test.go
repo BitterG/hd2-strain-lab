@@ -1014,3 +1014,194 @@ func TestRewriteProgressionItemsAndSyntheticEffects(t *testing.T) {
 		t.Fatalf("unexpected planetActiveEffects: %v", stDoc["planetActiveEffects"])
 	}
 }
+
+func TestRewriteArmoryCatalogAndInventory(t *testing.T) {
+	cat := catalog.LoadArmory()
+
+	// 1. Weapon template matching: exact preferred override (LAS-22 Shear 0x7DE53646 -> LAS-5 Scythe 0xE673DCC8),
+	//    exact series (SG-8F -> SG-8), prefix (P-41 -> P-2), and throwable default.
+	shearID := uint32(0x7DE53646)   // LAS-22 Shear
+	scytheID := uint32(0xE673DCC8)  // LAS-5 Scythe
+	sg8ID := uint32(2088854385)     // SG-8 Punisher
+	sg8fID := uint32(1934208922)    // SG-8F
+	p2ID := uint32(2811723672)      // P-2 Peacemaker
+	p41ID := uint32(3388344762)     // P-41 Ombudsman
+	g6ID := uint32(3295898003)      // G-6 Frag
+	g48ID := uint32(189227448)      // G-48 Giga Grenade
+	eagleCat10 := uint32(0x49CFDA04)
+	buzzardWasp := uint32(0x5F1683DB)
+	buzzardNuke := uint32(0x90C07F12)
+
+	catalogRaw := []byte(`[
+		{"itemId":3866352840,"mixId":3866352840,"progressionCategory":1,"tags":[101]},
+		{"itemId":2088854385,"mixId":2088854385,"progressionCategory":1,"tags":[102]},
+		{"itemId":2811723672,"mixId":2811723672,"progressionCategory":1,"tags":[103]},
+		{"itemId":3295898003,"mixId":3295898003,"progressionCategory":1,"tags":[104]},
+		{"itemId":9696495,"mixId":9696495,"progressionCategory":3,"tags":[]},
+		{"itemId":196883860,"mixId":196883860,"progressionCategory":5,"tags":[]},
+		{"itemId":1238358532,"parentId":2474408748,"mixId":700547364,"isConsumable":true,"requiredLevel":0,"progressionCategory":10,"tags":[1342306118],"requiredItems":[],"buyPrice":[],"sellPrice":[]},
+		{"itemId":2474408748,"mixId":2474408748,"isConsumable":false,"requiredLevel":0,"progressionCategory":11,"tags":[],"requiredItems":[],"buyPrice":[],"sellPrice":[]},
+		{"itemId":27332127,"parentId":2852344585,"mixId":27332127,"progressionCategory":2,"tags":[]}
+	]`)
+	_ = scytheID
+	_ = sg8ID
+	_ = p2ID
+	_ = g6ID
+	_ = eagleCat10
+
+	liveItems, liveAtts, err := ExtractProgressionIDs(catalogRaw)
+	if err != nil {
+		t.Fatalf("ExtractProgressionIDs failed: %v", err)
+	}
+	if len(liveItems[3]) != 1 || liveItems[3][0] != 9696495 ||
+		len(liveItems[5]) != 1 || liveItems[5][0] != 196883860 ||
+		len(liveItems[11]) != 1 || liveItems[11][0] != 2474408748 {
+		t.Fatalf("unexpected liveItems: %+v", liveItems)
+	}
+	if len(liveAtts[2852344585]) != 1 || liveAtts[2852344585][0] != 27332127 {
+		t.Fatalf("unexpected liveAtts: %+v", liveAtts)
+	}
+
+	armoryManual := config.ArmoryPlan{
+		Enabled: true,
+		Items:   []uint32{shearID, sg8fID, p41ID, g48ID, buzzardWasp},
+	}
+	outCat, addedCat, missingCat, err := RewriteArmoryCatalog(catalogRaw, armoryManual, cat)
+	if err != nil {
+		t.Fatalf("RewriteArmoryCatalog failed: %v", err)
+	}
+	if missingCat != 0 || addedCat != 6 { // 4 weapons + buzzardWasp + BuzzardRearmItemID
+		t.Fatalf("expected added=6 missing=0, got added=%d missing=%d", addedCat, missingCat)
+	}
+	if bytes.Contains(outCat, []byte("e+")) || bytes.Contains(outCat, []byte("E+")) {
+		t.Fatalf("unexpected scientific notation in rewritten armory catalog JSON")
+	}
+	var catRows []map[string]any
+	dec := json.NewDecoder(bytes.NewReader(outCat))
+	dec.UseNumber()
+	if err := dec.Decode(&catRows); err != nil {
+		t.Fatalf("decode rewritten catalog failed: %v", err)
+	}
+	byID := make(map[uint32]map[string]any, len(catRows))
+	for _, r := range catRows {
+		if id, ok := asUint32(r["itemId"]); ok {
+			byID[id] = r
+		}
+	}
+	checkTag := func(id uint32, wantTag uint32) {
+		t.Helper()
+		row := byID[id]
+		if row == nil {
+			t.Fatalf("missing cloned weapon itemId=%d", id)
+		}
+		tags, _ := asSlice(row["tags"])
+		if len(tags) != 1 {
+			t.Fatalf("weapon %d expected 1 tag, got %v", id, tags)
+		}
+		gotTag, _ := asUint32(tags[0])
+		if gotTag != wantTag {
+			t.Fatalf("weapon %d cloned wrong template: got tag=%d, want %d", id, gotTag, wantTag)
+		}
+	}
+	checkTag(shearID, 101) // preferred LAS-5 Scythe
+	checkTag(sg8fID, 102)  // series SG-8
+	checkTag(p41ID, 103)   // prefix P-2
+	checkTag(g48ID, 104)   // throwable G-6
+
+	// Buzzard preview row has isConsumable=true and cleared tags=[] (no Eagle +1 use leak)
+	waspRow := byID[buzzardWasp]
+	if waspRow == nil {
+		t.Fatalf("missing buzzardWasp row")
+	}
+	if cons, _ := waspRow["isConsumable"].(bool); !cons {
+		t.Fatalf("expected buzzardWasp isConsumable=true, got %v", waspRow["isConsumable"])
+	}
+	if tags, ok := asSlice(waspRow["tags"]); !ok || len(tags) != 0 {
+		t.Fatalf("expected buzzardWasp tags cleared to [], got %v", waspRow["tags"])
+	}
+	rearmRow := byID[BuzzardRearmItemID]
+	if rearmRow == nil {
+		t.Fatalf("expected companion BuzzardRearmItemID registered")
+	}
+	if _, hasParent := rearmRow["parentId"]; hasParent {
+		t.Fatalf("expected BuzzardRearmItemID parentless, got %v", rearmRow["parentId"])
+	}
+
+	// Idempotent on repeat run
+	outCat2, addedCat2, missingCat2, err := RewriteArmoryCatalog(outCat, armoryManual, cat)
+	if err != nil || addedCat2 != 0 || missingCat2 != 0 || !bytes.Equal(outCat2, outCat) {
+		t.Fatalf("expected idempotent RewriteArmoryCatalog, got added=%d missing=%d err=%v", addedCat2, missingCat2, err)
+	}
+
+	// 2. Inventory rewrite: primary-only vs all 6 categories + attachments; preserves owned rows & extra keys
+	invRaw := []byte(`{"items":[{"mixId":2852344585,"amount":9,"isDiscovered":true}],"loadouts":[{"slot":0}],"limitSettings":{"cap":12}}`)
+	armoryPrimaryOnly := config.ArmoryPlan{Enabled: true, UnlockPrimary: true}
+	invPrimary, addedP, err := RewriteArmoryInventory(invRaw, armoryPrimaryOnly, cat, liveItems, liveAtts)
+	if err != nil {
+		t.Fatalf("RewriteArmoryInventory primary-only failed: %v", err)
+	}
+	if addedP != 58 { // 59 primaries - 1 already owned (2852344585 Liberator)
+		t.Fatalf("expected 58 primary weapons added, got %d", addedP)
+	}
+	if bytes.Contains(invPrimary, []byte("e+")) || bytes.Contains(invPrimary, []byte("E+")) {
+		t.Fatalf("unexpected scientific notation in rewritten inventory JSON")
+	}
+
+	armoryFull := config.ArmoryPlan{
+		Enabled:           true,
+		UnlockPrimary:     true,
+		UnlockSecondary:   true,
+		UnlockThrowable:   true,
+		UnlockStratagems:  true,
+		UnlockArmor:       true,
+		UnlockBoosters:    true,
+		UnlockAttachments: true,
+	}
+	invFull, addedFull, err := RewriteArmoryInventory(invRaw, armoryFull, cat, liveItems, liveAtts)
+	if err != nil {
+		t.Fatalf("RewriteArmoryInventory full failed: %v", err)
+	}
+	if addedFull < 120 {
+		t.Fatalf("expected >120 items added across all categories, got %d", addedFull)
+	}
+	invDoc, err := decodeJSONObject(invFull)
+	if err != nil {
+		t.Fatalf("decode invFull failed: %v", err)
+	}
+	if _, ok := invDoc["loadouts"]; !ok {
+		t.Fatalf("expected loadouts preserved")
+	}
+	if _, ok := invDoc["limitSettings"]; !ok {
+		t.Fatalf("expected limitSettings preserved")
+	}
+	invItems, _ := asSlice(invDoc["items"])
+	invMap := make(map[uint32]map[string]any, len(invItems))
+	for _, r := range invItems {
+		rm := r.(map[string]any)
+		mid, _ := asUint32(rm["mixId"])
+		invMap[mid] = rm
+	}
+	// Existing owned item untouched
+	if amt, _ := asInt(invMap[2852344585]["amount"]); amt != 9 {
+		t.Fatalf("expected owned item amount=9 preserved, got %v", invMap[2852344585])
+	}
+	if disc, _ := invMap[2852344585]["isDiscovered"].(bool); !disc {
+		t.Fatalf("expected owned item isDiscovered=true preserved")
+	}
+	// Check each category unlocked
+	for _, wantID := range []uint32{
+		shearID,    // primary
+		p41ID,      // secondary
+		g48ID,      // throwable
+		2474408748, // cat-11 stratagem license
+		buzzardWasp,
+		buzzardNuke,
+		9696495,   // cat-3 armor
+		196883860, // cat-5 booster
+		27332127,  // cat-2 attachment
+	} {
+		if _, ok := invMap[wantID]; !ok {
+			t.Fatalf("expected unlocked mixId=%d in rewritten inventory", wantID)
+		}
+	}
+}
