@@ -1350,25 +1350,25 @@ func TestUIVersionBadgeAndNonBlockingUpdatePopup(t *testing.T) {
 		t.Fatalf("expected version badge %s in header, texts=%v", version.Tag, tt.Texts())
 	}
 
-	releaseURL := "https://github.com/BitterG/hd2-strain-lab/releases/tag/v1.7.0"
+	releaseURL := "https://github.com/BitterG/hd2-strain-lab/releases/tag/v99.0.0"
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(version.ReleaseInfo{
-			TagName: "v1.7.0",
-			Name:    "HD2 Strain Lab v1.7.0",
+			TagName: "v99.0.0",
+			Name:    "HD2 Strain Lab v99.0.0",
 			Body:    "- **新增功能 A**：测试摘要\n- 优化功能 B",
 			HTMLURL: releaseURL,
 		})
 	}))
 	defer srv.Close()
 
-	// 1. Simulate startup update check finding v1.7.0
+	// 1. Simulate startup update check finding v99.0.0
 	app.checkUpdateSyncForTest(srv.URL, false)
 	tt.Frame()
 	if !app.showUpdatePopup {
 		t.Fatalf("expected update popup open after finding newer release")
 	}
-	if !tt.HasText("发现新版本 v1.7.0") || !tt.HasText("⬆ 新版 v1.7.0") {
+	if !tt.HasText("发现新版本 v99.0.0") || !tt.HasText("⬆ 新版 v99.0.0") {
 		t.Fatalf("expected update popup & header pill visible, texts=%v", tt.Texts())
 	}
 
@@ -1397,16 +1397,16 @@ func TestUIVersionBadgeAndNonBlockingUpdatePopup(t *testing.T) {
 	if err := tt.Click("稍后"); err != nil {
 		t.Fatalf("click 稍后 failed: %v", err)
 	}
-	if app.showUpdatePopup || tt.HasText("发现新版本 v1.7.0") {
+	if app.showUpdatePopup || tt.HasText("发现新版本 v99.0.0") {
 		t.Fatalf("expected popup hidden after clicking 稍后")
 	}
-	if !tt.HasText("⬆ 新版 v1.7.0") {
+	if !tt.HasText("⬆ 新版 v99.0.0") {
 		t.Fatalf("expected header update pill to remain visible after 稍后")
 	}
-	if err := tt.Click("⬆ 新版 v1.7.0"); err != nil {
+	if err := tt.Click("⬆ 新版 v99.0.0"); err != nil {
 		t.Fatalf("click header update pill failed: %v", err)
 	}
-	if !app.showUpdatePopup || !tt.HasText("发现新版本 v1.7.0") {
+	if !app.showUpdatePopup || !tt.HasText("发现新版本 v99.0.0") {
 		t.Fatalf("expected popup reopened after clicking header update pill")
 	}
 
@@ -1422,7 +1422,7 @@ func TestUIVersionBadgeAndNonBlockingUpdatePopup(t *testing.T) {
 	}
 
 	// 5. Reopen and click "忽略此版" -> persists IgnoredUpdateTag and suppresses next startup check
-	if err := tt.Click("⬆ 新版 v1.7.0"); err != nil {
+	if err := tt.Click("⬆ 新版 v99.0.0"); err != nil {
 		t.Fatalf("reopen popup failed: %v", err)
 	}
 	if err := tt.Click("忽略此版"); err != nil {
@@ -1435,15 +1435,15 @@ func TestUIVersionBadgeAndNonBlockingUpdatePopup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadSettings failed: %v", err)
 	}
-	if loaded.IgnoredUpdateTag != "v1.7.0" {
-		t.Fatalf("expected persisted IgnoredUpdateTag=v1.7.0, got %q", loaded.IgnoredUpdateTag)
+	if loaded.IgnoredUpdateTag != "v99.0.0" {
+		t.Fatalf("expected persisted IgnoredUpdateTag=v99.0.0, got %q", loaded.IgnoredUpdateTag)
 	}
 
 	// Startup check respects IgnoredUpdateTag
 	app.checkUpdateSyncForTest(srv.URL, false)
 	tt.Frame()
 	if app.showUpdatePopup {
-		t.Fatalf("expected startup check to stay suppressed for ignored tag v1.7.0")
+		t.Fatalf("expected startup check to stay suppressed for ignored tag v99.0.0")
 	}
 	// Manual check still reopens popup
 	app.checkUpdateSyncForTest(srv.URL, true)
@@ -1462,7 +1462,7 @@ func TestUIVersionBadgeAndNonBlockingUpdatePopup(t *testing.T) {
 	if err := tt.Click("代理下发与连接"); err != nil {
 		t.Fatalf("switch to proxy tab failed: %v", err)
 	}
-	if !tt.HasText("软件版本: "+version.Tag+" · 发现新版 v1.7.0") || !tt.HasText("检查更新") || !tt.HasText("GitHub Releases") {
+	if !tt.HasText("软件版本: "+version.Tag+" · 发现新版 v99.0.0") || !tt.HasText("检查更新") || !tt.HasText("GitHub Releases") {
 		t.Fatalf("expected version & update buttons in proxy tab, texts=%v", tt.Texts())
 	}
 }

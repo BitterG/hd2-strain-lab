@@ -179,7 +179,7 @@ func TestCheckLatestRelease(t *testing.T) {
 
 	t.Run("unsafe html_url sanitized", func(t *testing.T) {
 		srv := serveJSON(t, http.StatusOK, ReleaseInfo{
-			TagName: "v1.7.0",
+			TagName: "v99.0.0",
 			HTMLURL: "javascript:alert(1)",
 		})
 		defer srv.Close()
