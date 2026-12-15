@@ -953,9 +953,9 @@ func (a *App) editableNumericEffectsForSelection() []int {
 
 func (a *App) effectDisplayName(eid int) string {
 	if eff, ok := a.galaxy.EffectsByID[eid]; ok && eff.Name != "" {
-		return eff.Name
+		return strings.TrimSuffix(eff.Name, fmt.Sprintf(" #%d", eid))
 	}
-	return fmt.Sprintf("未解效果 #%d", eid)
+	return "未解效果"
 }
 
 func (a *App) selectedNativeEffects() []int {

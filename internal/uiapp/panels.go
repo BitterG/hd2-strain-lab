@@ -1292,7 +1292,7 @@ func (a *App) buildEffectPickerCard(c *ui.Context, winW float32) {
 						if eff.GroupLabel != "" {
 							meta += " · " + eff.GroupLabel
 						}
-						if eff.EnglishName != "" && !strings.HasPrefix(eff.EnglishName, "Unresolved") {
+						if eff.EnglishName != "" && !strings.Contains(eff.EnglishName, "Unresolved") {
 							meta += " · " + eff.EnglishName
 						}
 						ui.Text(row.Context, meta).FontSize(a.fs(10)).TextColor(TextMute)

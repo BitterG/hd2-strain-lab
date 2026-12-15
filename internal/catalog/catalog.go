@@ -44,6 +44,7 @@ func FactionNameZH(f int) string {
 type Effect struct {
 	ID                int      `json:"id"`
 	EffectType        int      `json:"effectType"`
+	MixID             uint32   `json:"mixId,omitempty"`
 	Name              string   `json:"name"`
 	EnglishName       string   `json:"englishName"`
 	Native            string   `json:"native"`
@@ -375,6 +376,7 @@ type GalaxyData struct {
 	SectorsByName        map[string]*SectorInfo
 	Effects              []Effect
 	EffectsByID          map[int]Effect
+	stratagemByMixID     map[uint32]Effect
 	LiveEffectValues     map[int][2]int
 	LiveEffectValueTypes map[int][2]int
 	GlobalEffects        []int
@@ -478,6 +480,7 @@ func (g *GalaxyData) ApplyEffectsBytes(effectsRaw []byte) error {
 	}
 	type rawEffectRow struct {
 		ID         int       `json:"id"`
+		EffectType int       `json:"effectType"`
 		Values     []float64 `json:"values"`
 		ValueTypes []int     `json:"valueTypes"`
 	}
@@ -502,6 +505,7 @@ func (g *GalaxyData) ApplyEffectsBytes(effectsRaw []byte) error {
 	if g.LiveEffectValueTypes == nil {
 		g.LiveEffectValueTypes = make(map[int][2]int, len(rows))
 	}
+	resolvedAdded := false
 	for _, row := range rows {
 		if row.ID <= 0 {
 			continue
@@ -515,6 +519,43 @@ func (g *GalaxyData) ApplyEffectsBytes(effectsRaw []byte) error {
 		}
 		g.LiveEffectValues[row.ID] = vals
 		g.LiveEffectValueTypes[row.ID] = vts
+
+		if g.EffectsByID != nil {
+			if _, known := g.EffectsByID[row.ID]; !known && row.EffectType == 32 && len(row.Values) > 0 {
+				vf := math.Round(row.Values[0])
+				if vf > 0 && vf <= math.MaxUint32 {
+					if tpl, ok := g.stratagemByMixID[uint32(vf)]; ok {
+						resolved := Effect{
+							ID:                row.ID,
+							EffectType:        32,
+							MixID:             uint32(vf),
+							Name:              tpl.Name,
+							EnglishName:       tpl.EnglishName,
+							Native:            "WEAPONS EXPERIMENTATION",
+							GroupKey:          "stratagems",
+							GroupLabel:        "临时配发战备",
+							Aliases:           slices.Clone(tpl.Aliases),
+							Experimental:      true,
+							CallInCode:        tpl.CallInCode,
+							StratagemCategory: tpl.StratagemCategory,
+						}
+						g.EffectsByID[row.ID] = resolved
+						insertAt := len(g.Effects)
+						for i, existing := range g.Effects {
+							if existing.Synthetic {
+								insertAt = i
+								break
+							}
+						}
+						g.Effects = slices.Insert(g.Effects, insertAt, resolved)
+						resolvedAdded = true
+					}
+				}
+			}
+		}
+	}
+	if resolvedAdded {
+		g.LastUpdatedAt = time.Now()
 	}
 	return nil
 }
@@ -684,6 +725,7 @@ func buildGalaxyData(warInfoRaw, statusRaw []byte, sourceNote string) (*GalaxyDa
 		allEffects = append(allEffects, Effect{
 			ID:                s.EffectID,
 			EffectType:        32,
+			MixID:             s.MixID,
 			Name:              s.Name,
 			EnglishName:       s.EnglishName,
 			Native:            "WEAPONS EXPERIMENTATION",
@@ -705,11 +747,53 @@ func buildGalaxyData(warInfoRaw, statusRaw []byte, sourceNote string) (*GalaxyDa
 		SectorsByName:        make(map[string]*SectorInfo),
 		Effects:              allEffects,
 		EffectsByID:          make(map[int]Effect, len(allEffects)),
+		stratagemByMixID:     make(map[uint32]Effect, len(synStrats)+80),
 		LiveEffectValues:     make(map[int][2]int, len(allEffects)),
 		LiveEffectValueTypes: make(map[int][2]int, len(allEffects)),
 		regionMeta:           make(map[uint64]regionMetaEntry, len(pm.Regions)),
 		LastUpdatedAt:        time.Now(),
 		LiveSourceNote:       sourceNote,
+	}
+	for _, eff := range wc.Effects {
+		if eff.EffectType == 32 && eff.MixID > 0 && eff.GroupLabel != "未解效果" && eff.Name != "" {
+			en := eff.EnglishName
+			if strings.Contains(en, "WEAPONS EXPERIMENTATION") || strings.Contains(en, "Unresolved") {
+				en = ""
+			} else {
+				en = strings.TrimSuffix(en, fmt.Sprintf(" #%d", eff.ID))
+			}
+			g.stratagemByMixID[eff.MixID] = Effect{
+				MixID:             eff.MixID,
+				Name:              eff.Name,
+				EnglishName:       en,
+				CallInCode:        eff.CallInCode,
+				StratagemCategory: eff.StratagemCategory,
+				Aliases:           slices.Clone(eff.Aliases),
+			}
+		}
+	}
+	for _, s := range synStrats {
+		if s.MixID == 0 {
+			continue
+		}
+		if _, exists := g.stratagemByMixID[s.MixID]; exists {
+			continue
+		}
+		cleanAliases := make([]string, 0, len(s.Aliases))
+		for _, al := range s.Aliases {
+			if al == "扩展战备" || al == "合成战备" {
+				continue
+			}
+			cleanAliases = append(cleanAliases, al)
+		}
+		g.stratagemByMixID[s.MixID] = Effect{
+			MixID:             s.MixID,
+			Name:              s.Name,
+			EnglishName:       s.EnglishName,
+			CallInCode:        s.Code,
+			StratagemCategory: s.Category,
+			Aliases:           cleanAliases,
+		}
 	}
 	for k, entry := range pm.Regions {
 		if h, err := strconv.ParseUint(k, 10, 64); err == nil {

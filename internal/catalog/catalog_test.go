@@ -170,6 +170,8 @@ func TestWikiTranslationsPresent(t *testing.T) {
 		1433: "毒瘴变种",
 		1435: "机器人网络中队",
 		1436: "机器人网络中队",
+		1437: "凝固汽油弹空袭",
+		1438: "热狗",
 	}
 	for id, substr := range checks {
 		eff, ok := g.EffectsByID[id]
@@ -220,9 +222,9 @@ func TestCatalogCategoriesAndCorrectedLabels(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadEmbedded failed: %v", err)
 	}
-	wantTotal := 317 + len(SyntheticStratagems())
+	wantTotal := 319 + len(SyntheticStratagems())
 	if len(g.Effects) != wantTotal {
-		t.Fatalf("expected %d effects (317 official + %d synthetic), got %d", wantTotal, len(SyntheticStratagems()), len(g.Effects))
+		t.Fatalf("expected %d effects (319 official + %d synthetic), got %d", wantTotal, len(SyntheticStratagems()), len(g.Effects))
 	}
 
 	allowedGroups := map[string]bool{
@@ -303,10 +305,12 @@ func TestCatalogCategoriesAndCorrectedLabels(t *testing.T) {
 		{1429, "未解效果", "未解效果 #1429"},
 		{1430, "敌情与变种", "腐蚀变种"},
 		{1431, "敌情与变种", "腐蚀变种"},
-		{1432, "敌情与变种", "毒瘴变种"},
-		{1433, "敌情与变种", "毒瘴变种 (虫窝)"},
+		{1432, "敌情与变种", "毒瘴变种 (虫窝)"},
+		{1433, "敌情与变种", "毒瘴变种"},
 		{1435, "配套星图词条", "机器人网络中队（配套词条）"},
 		{1436, "设施与星球标记", "机器人网络中队"},
+		{1437, "临时配发战备", "临时配发：“飞鹰”凝固汽油弹空袭"},
+		{1438, "临时配发战备", "临时配发：AX/FLAM-75 “护卫犬”热狗"},
 	}
 	for _, tc := range checks {
 		eff, ok := g.EffectsByID[tc.id]
@@ -315,6 +319,15 @@ func TestCatalogCategoriesAndCorrectedLabels(t *testing.T) {
 		}
 		if eff.GroupLabel != tc.group || eff.Name != tc.name {
 			t.Fatalf("effect #%d mismatch: got (%q, %q), want (%q, %q)", tc.id, eff.GroupLabel, eff.Name, tc.group, tc.name)
+		}
+	}
+	for _, id := range []int{1301, 1335, 1343} {
+		eff, ok := g.EffectsByID[id]
+		if !ok {
+			t.Fatalf("missing effect #%d", id)
+		}
+		if strings.Contains(eff.EnglishName, "Unresolved") {
+			t.Fatalf("effect #%d still has unresolved EnglishName %q", id, eff.EnglishName)
 		}
 	}
 }
@@ -544,5 +557,45 @@ func TestLoadArmoryCatalog(t *testing.T) {
 			t.Fatalf("unexpected weapon %d: exists=%v kind=%q name=%q (want kind=%q name=%q)",
 				tc.id, exists, w.Kind, w.DisplayName(), tc.kind, tc.want)
 		}
+	}
+}
+
+func TestApplyEffectsBytesResolvesFutureLiveStratagemsByMixID(t *testing.T) {
+	g, err := LoadEmbedded()
+	if err != nil {
+		t.Fatalf("LoadEmbedded failed: %v", err)
+	}
+	baseCount := len(g.Effects)
+
+	payload := []byte(`[
+		{"id": 1498, "effectType": 32, "valueTypes": [4, 1], "values": [1427614189, 3]},
+		{"id": 1499, "effectType": 32, "valueTypes": [4, 1], "values": [700547364, 2]},
+		{"id": 1500, "effectType": 99, "valueTypes": [1, 0], "values": [1, 0]}
+	]`)
+	if err := g.ApplyEffectsBytes(payload); err != nil {
+		t.Fatalf("ApplyEffectsBytes failed: %v", err)
+	}
+
+	eff1498, ok1498 := g.EffectsByID[1498]
+	if !ok1498 || eff1498.GroupLabel != "临时配发战备" || eff1498.Synthetic || !strings.Contains(eff1498.Name, "凝固汽油弹空袭") {
+		t.Fatalf("unexpected resolved #1498: ok=%v %+v", ok1498, eff1498)
+	}
+	eff1499, ok1499 := g.EffectsByID[1499]
+	if !ok1499 || eff1499.GroupLabel != "临时配发战备" || eff1499.Synthetic || !strings.Contains(eff1499.Name, "“飞鹰”空袭") {
+		t.Fatalf("unexpected resolved #1499: ok=%v %+v", ok1499, eff1499)
+	}
+	if _, ok1500 := g.EffectsByID[1500]; ok1500 {
+		t.Fatalf("expected non-stratagem unknown effect #1500 to stay unregistered")
+	}
+	if len(g.Effects) != baseCount+2 {
+		t.Fatalf("expected %d effects after resolving 2 new live stratagems, got %d", baseCount+2, len(g.Effects))
+	}
+
+	// Re-applying the same payload must be idempotent.
+	if err := g.ApplyEffectsBytes(payload); err != nil {
+		t.Fatalf("second ApplyEffectsBytes failed: %v", err)
+	}
+	if len(g.Effects) != baseCount+2 {
+		t.Fatalf("expected idempotent effect count %d, got %d", baseCount+2, len(g.Effects))
 	}
 }

@@ -1558,5 +1558,61 @@ func TestUIViewArmoryUnlockTab(t *testing.T) {
 	}
 }
 
+func TestUIGlobalEffects1437And1438AndDynamicResolution(t *testing.T) {
+	prof := t.TempDir()
+	t.Setenv("HD2_STRAIN_LAB_PROFILE", prof)
+
+	app, err := NewApp()
+	if err != nil {
+		t.Fatalf("NewApp failed: %v", err)
+	}
+	defer app.stopProxy()
+
+	// Seed a future unbundled live type-32 effect (#1499) resolved via mixId 700547364 (Eagle Airstrike)
+	if err := app.galaxy.ApplyEffectsBytes([]byte(`[{"id":1499,"effectType":32,"valueTypes":[4,1],"values":[700547364,2]}]`)); err != nil {
+		t.Fatalf("ApplyEffectsBytes failed: %v", err)
+	}
+	liveStatus := []byte(`{
+		"warId": 801,
+		"time": 89397410,
+		"planetStatus": [
+			{"index": 0, "owner": 1, "health": 1000000, "players": 100, "position": {"x": 0, "y": 0}}
+		],
+		"planetActiveEffects": [],
+		"globalEvents": [
+			{"eventId": 1501138, "effectIds": [1437, 1438, 1499, 9999], "planetIndices": [], "expireTime": 89564107}
+		]
+	}`)
+	if err := app.galaxy.ApplyStatusBytes(liveStatus, "live"); err != nil {
+		t.Fatalf("ApplyStatusBytes failed: %v", err)
+	}
+
+	tt := ui.NewTester(app.View, 1380, 900)
+	for _, want := range []string{
+		"官方全星系效果 (4)",
+		"临时配发：“飞鹰”凝固汽油弹空袭 #1437",
+		"临时配发：AX/FLAM-75 “护卫犬”热狗 #1438",
+		"临时配发：“飞鹰”空袭 #1499",
+		"未解效果 #9999",
+	} {
+		if !tt.HasText(want) {
+			t.Fatalf("expected global effect chip %q visible, texts=%v", want, tt.Texts())
+		}
+	}
+	if tt.HasText("未解效果 #9999 #9999") {
+		t.Fatalf("unexpected duplicated ID suffix in unresolved chip, texts=%v", tt.Texts())
+	}
+
+	if err := tt.Click("临时配发：“飞鹰”凝固汽油弹空袭 #1437"); err != nil {
+		t.Fatalf("click global effect #1437 failed: %v", err)
+	}
+	if err := tt.Click("临时配发：AX/FLAM-75 “护卫犬”热狗 #1438"); err != nil {
+		t.Fatalf("click global effect #1438 failed: %v", err)
+	}
+	if !slices.Equal(app.plan.DisabledGlobalEffects, []int{1437, 1438}) {
+		t.Fatalf("expected DisabledGlobalEffects [1437 1438], got %v", app.plan.DisabledGlobalEffects)
+	}
+}
+
 
 
