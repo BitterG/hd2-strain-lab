@@ -160,10 +160,12 @@ func TestWikiTranslationsPresent(t *testing.T) {
 		1390: "破门锤",
 		1404: "利维坦封锁屏障",
 		1406: "寂域侧边星图区域",
+		1415: "守望者减少",
 		1423: "漩涡重型坦克",
 		1426: "飞鹰掠过",
 		1427: "轨道彩纸秀",
 		1428: "轨道炮攻击",
+		1429: "猛扑虫激增",
 		1430: "腐蚀变种",
 		1431: "腐蚀变种",
 		1432: "毒瘴变种",
@@ -244,7 +246,7 @@ func TestCatalogCategoriesAndCorrectedLabels(t *testing.T) {
 		1: true, 13: true, 1126: true, 1131: true, 1132: true, 1136: true,
 		1138: true, 1141: true, 1176: true, 1201: true, 1218: true, 1225: true,
 		1270: true, 1271: true, 1327: true, 1336: true, 1341: true, 1368: true,
-		1381: true, 1382: true, 1415: true, 1429: true,
+		1381: true, 1382: true,
 	}
 
 	actualUnknownCount := 0
@@ -272,8 +274,8 @@ func TestCatalogCategoriesAndCorrectedLabels(t *testing.T) {
 	if actualUnknownCount != len(expectedUnknown) {
 		t.Fatalf("expected %d effects in 未解效果, got %d", len(expectedUnknown), actualUnknownCount)
 	}
-	if strainCount != 17 || surgeCount != 16 {
-		t.Fatalf("expected 17 敌情与变种 and 16 兵种激增, got strain=%d surge=%d", strainCount, surgeCount)
+	if strainCount != 17 || surgeCount != 18 {
+		t.Fatalf("expected 17 敌情与变种 and 18 兵种激增, got strain=%d surge=%d", strainCount, surgeCount)
 	}
 
 	checks := []struct {
@@ -302,7 +304,8 @@ func TestCatalogCategoriesAndCorrectedLabels(t *testing.T) {
 		{1311, "设施与星球标记", "巢穴星球"},
 		{1217, "空间站与战术行动", "民主空间站"},
 		{1336, "未解效果", "未解效果 #1336"},
-		{1429, "未解效果", "未解效果 #1429"},
+		{1415, "兵种激增", "守望者减少 (-70% 生成)"},
+		{1429, "兵种激增", "猛扑虫激增 (+3000% 生成)"},
 		{1430, "敌情与变种", "腐蚀变种"},
 		{1431, "敌情与变种", "腐蚀变种"},
 		{1432, "敌情与变种", "毒瘴变种 (虫窝)"},
@@ -321,7 +324,7 @@ func TestCatalogCategoriesAndCorrectedLabels(t *testing.T) {
 			t.Fatalf("effect #%d mismatch: got (%q, %q), want (%q, %q)", tc.id, eff.GroupLabel, eff.Name, tc.group, tc.name)
 		}
 	}
-	for _, id := range []int{1301, 1335, 1343} {
+	for _, id := range []int{1301, 1335, 1343, 1415, 1429} {
 		eff, ok := g.EffectsByID[id]
 		if !ok {
 			t.Fatalf("missing effect #%d", id)
