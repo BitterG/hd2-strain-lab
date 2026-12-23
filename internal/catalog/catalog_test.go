@@ -335,6 +335,18 @@ func TestCatalogCategoriesAndCorrectedLabels(t *testing.T) {
 			t.Fatalf("effect #%d still has unresolved EnglishName %q", id, eff.EnglishName)
 		}
 	}
+	surgeEnglishChecks := map[int]string{
+		1285: "IMPALER RAMPAGE (+101% Spawn)",
+		1354: "HEAVY ARMOR SURGE (+101% Spawn)",
+		1356: "HULK SURGE (+1000% Spawn)",
+		1358: "DEVASTATOR SURGE (+1000% Spawn)",
+	}
+	for id, wantEn := range surgeEnglishChecks {
+		eff, ok := g.EffectsByID[id]
+		if !ok || eff.EnglishName != wantEn {
+			t.Fatalf("effect #%d EnglishName=%q (ok=%v), want %q", id, eff.EnglishName, ok, wantEn)
+		}
+	}
 }
 
 func TestSyntheticStratagemCatalogCompleteness(t *testing.T) {
