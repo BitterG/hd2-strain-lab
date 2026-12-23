@@ -851,9 +851,9 @@ func TestRewriteProgressionItemsAndSyntheticEffects(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RewriteProgressionItems failed: %v", err)
 	}
-	// 100 total - 1 already present (700547364) + 1 BuzzardRearmItemID (2218957487) = 100 appended
-	if addedItems != 100 {
-		t.Fatalf("expected 100 items added (Eagle Airstrike 700547364 skipped, Buzzard Rearm 2218957487 added), got %d", addedItems)
+	// 98 total - 1 already present (700547364) + 1 BuzzardRearmItemID (2218957487) = 98 appended
+	if addedItems != 98 {
+		t.Fatalf("expected 98 items added (Eagle Airstrike 700547364 skipped, Buzzard Rearm 2218957487 added), got %d", addedItems)
 	}
 	if bytes.Contains(patchedItems, []byte("e+")) || bytes.Contains(patchedItems, []byte("E+")) {
 		t.Fatalf("unexpected scientific notation in rewritten items JSON")
@@ -865,7 +865,6 @@ func TestRewriteProgressionItemsAndSyntheticEffects(t *testing.T) {
 		t.Fatalf("decode rewritten items failed: %v", err)
 	}
 	checkedSynthetic := map[uint32]bool{
-		2428534546:         false, // Buzzard Mini-Nuke Strike
 		4092289539:         false, // Buzzard 200kg Bombing Run
 		BuzzardRearmItemID: false, // BOMBER. REARM ("重新武装“秃鹫”")
 		4177070437:         false, // Call In Super Destroyer
@@ -953,7 +952,7 @@ func TestRewriteProgressionItemsAndSyntheticEffects(t *testing.T) {
 	}
 	wantGWEVals := map[int][2]uint32{
 		9001: {1595311067, 2}, // Buzzard Pursuit Missile
-		9003: {2428534546, 1}, // Buzzard Mini-Nuke
+		9004: {4092289539, 2}, // Buzzard 200kg Bombing Run
 		9026: {700547364, 2},  // Eagle Airstrike
 		9027: {1220665708, 4}, // Eagle Cluster Bomb
 		9028: {2025422424, 4}, // Eagle Strafing Run
@@ -979,7 +978,7 @@ func TestRewriteProgressionItemsAndSyntheticEffects(t *testing.T) {
 		}
 	}
 
-	// Status rewrite: allow synthetic #9001 (per-planet) & #9003 (global) even when AllowAllEffects=false
+	// Status rewrite: allow synthetic #9001 (per-planet) & #9004 (global) even when AllowAllEffects=false
 	statusRaw := []byte(`{
 		"warId": 801,
 		"planetStatus": [{"index": 1, "owner": 2}, {"index": 78, "owner": 2}],
@@ -988,7 +987,7 @@ func TestRewriteProgressionItemsAndSyntheticEffects(t *testing.T) {
 	}`)
 	plan := config.Plan{
 		Schema:        2,
-		GlobalEffects: []int{9003},
+		GlobalEffects: []int{9004},
 		Targets: []config.PlanetTarget{
 			{Planet: 78, Enabled: true, Effects: []int{9001}},
 		},
@@ -1003,14 +1002,14 @@ func TestRewriteProgressionItemsAndSyntheticEffects(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RewriteStatus with synthetic stratagems failed: %v", err)
 	}
-	if sumSt.EffectsAdded != 3 { // #9003 on planets 1 & 78 + #9001 on planet 78
+	if sumSt.EffectsAdded != 3 { // #9004 on planets 1 & 78 + #9001 on planet 78
 		t.Fatalf("expected 3 effects added, got %+v", sumSt)
 	}
 	var stDoc map[string]any
 	if err := json.Unmarshal(outSt, &stDoc); err != nil {
 		t.Fatal(err)
 	}
-	if !hasPlanetEffect(stDoc, 1, 9003) || !hasPlanetEffect(stDoc, 78, 9003) || !hasPlanetEffect(stDoc, 78, 9001) || hasPlanetEffect(stDoc, 1, 9001) {
+	if !hasPlanetEffect(stDoc, 1, 9004) || !hasPlanetEffect(stDoc, 78, 9004) || !hasPlanetEffect(stDoc, 78, 9001) || hasPlanetEffect(stDoc, 1, 9001) {
 		t.Fatalf("unexpected planetActiveEffects: %v", stDoc["planetActiveEffects"])
 	}
 }

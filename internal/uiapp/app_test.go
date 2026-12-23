@@ -1312,15 +1312,24 @@ func TestUIExtendedTemporaryStratagemsAndGlobalDispatch(t *testing.T) {
 		t.Fatalf("expected planet #1 effects [9001], got %+v", app.plan.Targets)
 	}
 
-	// 2. Switch to 全星系配发 mode and toggle Buzzard Mini-Nuke (#9003) globally
+	// 2. Switch to 全星系配发 mode and toggle official Buzzard Mini-Nuke (#1439) globally
 	if err := tt.Click("全星系配发"); err != nil {
 		t.Fatalf("click 全星系配发 scope failed: %v", err)
 	}
-	if err := tt.Click("临时配发：“秃鹫”迷你核打击"); err != nil {
-		t.Fatalf("click Buzzard Mini-Nuke #9003 failed: %v", err)
+	if !tt.HasText("#1439 · ↑←↓↓↑↑ · 临时配发战备 · Temporary stratagem: Buzzard Mini-Nuke Strike") {
+		t.Fatalf("expected official Buzzard Mini-Nuke #1439 without [扩展] in 秃鹫系列, texts=%v", tt.Texts())
 	}
-	if !slices.Equal(app.plan.GlobalEffects, []int{9003}) {
-		t.Fatalf("expected plan.GlobalEffects [9003], got %v", app.plan.GlobalEffects)
+	if !tt.HasText("#1440 · ↑←←→↓↓ · 临时配发战备 · Temporary stratagem: Buzzard Napalm Barrage") {
+		t.Fatalf("expected official Buzzard Napalm #1440 without [扩展] in 秃鹫系列, texts=%v", tt.Texts())
+	}
+	if tt.HasText("#9003") || tt.HasText("#9005") {
+		t.Fatalf("expected removed synthetic Buzzards #9003/#9005 absent, texts=%v", tt.Texts())
+	}
+	if err := tt.Click("临时配发：“秃鹫”迷你核打击"); err != nil {
+		t.Fatalf("click Buzzard Mini-Nuke #1439 failed: %v", err)
+	}
+	if !slices.Equal(app.plan.GlobalEffects, []int{1439}) {
+		t.Fatalf("expected plan.GlobalEffects [1439], got %v", app.plan.GlobalEffects)
 	}
 	if !tt.HasText("全星系配发效果 / 临时战备 (1)") {
 		t.Fatalf("expected custom global effects card visible, texts=%v", tt.Texts())
@@ -1330,8 +1339,8 @@ func TestUIExtendedTemporaryStratagemsAndGlobalDispatch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadPlan failed: %v", err)
 	}
-	if !slices.Equal(loaded.GlobalEffects, []int{9003}) {
-		t.Fatalf("expected persisted GlobalEffects [9003], got %+v", loaded)
+	if !slices.Equal(loaded.GlobalEffects, []int{1439}) {
+		t.Fatalf("expected persisted GlobalEffects [1439], got %+v", loaded)
 	}
 }
 

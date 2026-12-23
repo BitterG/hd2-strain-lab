@@ -959,7 +959,7 @@ func TestProxyE2EFullTemporaryStratagemsThreeEndpointChain(t *testing.T) {
 
 	plan := config.Plan{
 		Schema:        2,
-		GlobalEffects: []int{9003}, // Buzzard Mini-Nuke across all planets
+		GlobalEffects: []int{9004}, // Buzzard 200kg Bombing Run across all planets
 		Targets: []config.PlanetTarget{
 			{Planet: 78, Enabled: true, Effects: []int{9001}}, // Buzzard Pursuit Missile on #78
 		},
@@ -996,7 +996,7 @@ func TestProxyE2EFullTemporaryStratagemsThreeEndpointChain(t *testing.T) {
 	}
 	itemsBody, _ := io.ReadAll(respItems.Body)
 	_ = respItems.Body.Close()
-	if !strings.Contains(string(itemsBody), `"mixId":1595311067`) || !strings.Contains(string(itemsBody), `"mixId":2428534546`) {
+	if !strings.Contains(string(itemsBody), `"mixId":1595311067`) || !strings.Contains(string(itemsBody), `"mixId":4092289539`) {
 		t.Fatalf("expected Buzzard mixIds registered in /api/Progression/items")
 	}
 	var e2eItems []map[string]any
@@ -1021,7 +1021,7 @@ func TestProxyE2EFullTemporaryStratagemsThreeEndpointChain(t *testing.T) {
 			t.Fatalf("expected Eagle Airstrike tags=[1342306118] preserved, got %v", eagle["tags"])
 		}
 	}
-	for _, mid := range []uint32{1595311067, 2428534546, BuzzardRearmItemID, 3193487269, 4177070437, 1449420233} {
+	for _, mid := range []uint32{1595311067, 4092289539, BuzzardRearmItemID, 3193487269, 4177070437, 1449420233} {
 		row := e2eByMix[mid]
 		if row == nil {
 			t.Fatalf("expected synthetic stratagem mixId=%d in /api/Progression/items", mid)
@@ -1037,7 +1037,7 @@ func TestProxyE2EFullTemporaryStratagemsThreeEndpointChain(t *testing.T) {
 		}
 	}
 
-	// 2. Login: GET /api/WarSeason/GalacticWarEffects injects all 100 synthetic type32 definitions
+	// 2. Login: GET /api/WarSeason/GalacticWarEffects injects all 98 synthetic type32 definitions
 	respGWE, err := client.Get("https://" + certs.TargetHost + "/api/WarSeason/GalacticWarEffects")
 	if err != nil {
 		t.Fatalf("GET /api/WarSeason/GalacticWarEffects failed: %v", err)
@@ -1047,8 +1047,8 @@ func TestProxyE2EFullTemporaryStratagemsThreeEndpointChain(t *testing.T) {
 	if !strings.Contains(string(gweBody), `"id":9001`) ||
 		!strings.Contains(string(gweBody), `"values":[700547364,2]`) ||
 		!strings.Contains(string(gweBody), `"values":[1595311067,2]`) ||
-		!strings.Contains(string(gweBody), `"values":[2428534546,1]`) {
-		t.Fatalf("expected synthetic #9001/#9003/#9026 with finite uses in /GalacticWarEffects")
+		!strings.Contains(string(gweBody), `"values":[4092289539,2]`) {
+		t.Fatalf("expected synthetic #9001/#9004/#9026 with finite uses in /GalacticWarEffects")
 	}
 
 	stStats := srv.Stats()
@@ -1056,7 +1056,7 @@ func TestProxyE2EFullTemporaryStratagemsThreeEndpointChain(t *testing.T) {
 		t.Fatalf("expected ItemsCatalogReady & EffectsCatalogReady true, got %+v", stStats)
 	}
 
-	// 3. Status poll delivers #9001 to #78 and #9003 globally
+	// 3. Status poll delivers #9001 to #78 and #9004 globally
 	respSt1, err := client.Get("https://" + certs.TargetHost + "/api/WarSeason/801/Status")
 	if err != nil {
 		t.Fatalf("GET /Status #1 failed: %v", err)
@@ -1067,8 +1067,8 @@ func TestProxyE2EFullTemporaryStratagemsThreeEndpointChain(t *testing.T) {
 	if err := json.Unmarshal(stBody1, &stDoc1); err != nil {
 		t.Fatal(err)
 	}
-	if !hasPlanetEffect(stDoc1, 1, 9003) || !hasPlanetEffect(stDoc1, 78, 9003) || !hasPlanetEffect(stDoc1, 78, 9001) {
-		t.Fatalf("expected #9003 global and #9001 on planet 78, got %v", stDoc1["planetActiveEffects"])
+	if !hasPlanetEffect(stDoc1, 1, 9004) || !hasPlanetEffect(stDoc1, 78, 9004) || !hasPlanetEffect(stDoc1, 78, 9001) {
+		t.Fatalf("expected #9004 global and #9001 on planet 78, got %v", stDoc1["planetActiveEffects"])
 	}
 
 	// 4. Hot-reload: swap to #9002 on next Status poll without refetching items/GalacticWarEffects

@@ -1,5 +1,5 @@
 {
-  "source": "HD2 Build 26926980/27243501 generated_stratagem_settings + live Progression/items (100 extended temporary stratagems #9001..#9100)",
+  "source": "HD2 Build 26926980/27243501 generated_stratagem_settings + live Progression/items (98 extended temporary stratagems #9001..#9100; official #1439/#1440 moved to war_catalog.json)",
   "stratagems": [
     {
       "effectId": 9001,
@@ -50,30 +50,6 @@
       ]
     },
     {
-      "effectId": 9003,
-      "itemId": 2428534546,
-      "mixId": 2428534546,
-      "uses": 1,
-      "name": "临时配发：“秃鹫”迷你核打击",
-      "englishName": "Temporary stratagem: Buzzard Mini-Nuke Strike",
-      "internalName": "BOMBER. NUKE",
-      "code": "↑←↓↓↑↑",
-      "category": "buzzard",
-      "description": "呼叫“秃鹫”重型轰炸机向目标点投下一枚迷你核弹，造成大范围毁灭性爆炸。",
-      "aliases": [
-        "“秃鹫”迷你核打击",
-        "Buzzard Mini-Nuke Strike",
-        "BOMBER. NUKE",
-        "BUZZARD MINI-NUKE STRIKE",
-        "↑←↓↓↑↑",
-        "0x90C07F12",
-        "2428534546",
-        "扩展战备",
-        "合成战备",
-        "秃鹫"
-      ]
-    },
-    {
       "effectId": 9004,
       "itemId": 4092289539,
       "mixId": 4092289539,
@@ -92,30 +68,6 @@
         "↑←→→↑↓",
         "0xF3EB6203",
         "4092289539",
-        "扩展战备",
-        "合成战备",
-        "秃鹫"
-      ]
-    },
-    {
-      "effectId": 9005,
-      "itemId": 843717858,
-      "mixId": 843717858,
-      "uses": 2,
-      "name": "临时配发：“秃鹫”凝固汽油弹火力网",
-      "englishName": "Temporary stratagem: Buzzard Napalm Barrage",
-      "internalName": "BOMBER. CARPET (NAPALM)",
-      "code": "↑←←→↓↓",
-      "category": "buzzard",
-      "description": "呼叫“秃鹫”重型轰炸机投放凝固汽油弹，在广域地表制造持久高热火海。",
-      "aliases": [
-        "“秃鹫”凝固汽油弹火力网",
-        "Buzzard Napalm Barrage",
-        "BOMBER. CARPET (NAPALM)",
-        "BUZZARD NAPALM BARRAGE",
-        "↑←←→↓↓",
-        "0x324A1CE2",
-        "843717858",
         "扩展战备",
         "合成战备",
         "秃鹫"

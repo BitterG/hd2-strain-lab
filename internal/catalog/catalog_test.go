@@ -224,9 +224,9 @@ func TestCatalogCategoriesAndCorrectedLabels(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadEmbedded failed: %v", err)
 	}
-	wantTotal := 319 + len(SyntheticStratagems())
+	wantTotal := 321 + len(SyntheticStratagems())
 	if len(g.Effects) != wantTotal {
-		t.Fatalf("expected %d effects (319 official + %d synthetic), got %d", wantTotal, len(SyntheticStratagems()), len(g.Effects))
+		t.Fatalf("expected %d effects (321 official + %d synthetic), got %d", wantTotal, len(SyntheticStratagems()), len(g.Effects))
 	}
 
 	allowedGroups := map[string]bool{
@@ -314,6 +314,8 @@ func TestCatalogCategoriesAndCorrectedLabels(t *testing.T) {
 		{1436, "设施与星球标记", "机器人网络中队"},
 		{1437, "临时配发战备", "临时配发：“飞鹰”凝固汽油弹空袭"},
 		{1438, "临时配发战备", "临时配发：AX/FLAM-75 “护卫犬”热狗"},
+		{1439, "临时配发战备", "临时配发：“秃鹫”迷你核打击"},
+		{1440, "临时配发战备", "临时配发：“秃鹫”凝固汽油弹火力网"},
 	}
 	for _, tc := range checks {
 		eff, ok := g.EffectsByID[tc.id]
@@ -337,8 +339,8 @@ func TestCatalogCategoriesAndCorrectedLabels(t *testing.T) {
 
 func TestSyntheticStratagemCatalogCompleteness(t *testing.T) {
 	syn := SyntheticStratagems()
-	if len(syn) != 100 {
-		t.Fatalf("expected 100 synthetic stratagems, got %d", len(syn))
+	if len(syn) != 98 {
+		t.Fatalf("expected 98 synthetic stratagems, got %d", len(syn))
 	}
 	seenEID := make(map[int]bool, len(syn))
 	seenItem := make(map[uint32]bool, len(syn))
@@ -360,13 +362,18 @@ func TestSyntheticStratagemCatalogCompleteness(t *testing.T) {
 		}
 	}
 
-	// Verify all 5 completed Buzzard strikes with codes
+	// Verify official Buzzard entries replaced synthetic #9003/#9005
+	for _, oldID := range []int{9003, 9005} {
+		if IsSyntheticStratagemEffect(oldID) {
+			t.Fatalf("expected removed synthetic Buzzard #%d to be absent", oldID)
+		}
+	}
+
+	// Verify remaining 3 completed synthetic Buzzard strikes with codes
 	buzzards := map[uint32]string{
 		1595311067: "↑←↓→←↓",
 		4057060964: "↑←↓↓←→",
-		2428534546: "↑←↓↓↑↑",
 		4092289539: "↑←→→↑↓",
-		843717858:  "↑←←→↓↓",
 	}
 	for iid, wantCode := range buzzards {
 		s, ok := byItem[iid]
@@ -402,16 +409,14 @@ func TestSyntheticStratagemCatalogCompleteness(t *testing.T) {
 			finiteCount++
 		}
 	}
-	if finiteCount != 27 {
-		t.Fatalf("expected 27 finite-use synthetic stratagems, got %d", finiteCount)
+	if finiteCount != 25 {
+		t.Fatalf("expected 25 finite-use synthetic stratagems, got %d", finiteCount)
 	}
 	usesChecks := map[uint32]uint32{
-		// Buzzards
+		// Buzzards (synthetic only; #1439/#1440 moved to official war_catalog.json)
 		1595311067: 2,
 		4057060964: 3,
-		2428534546: 1,
 		4092289539: 2,
-		843717858:  2,
 		363224733:  1,
 		1790243961: 3,
 		3281702796: 2,
@@ -447,6 +452,24 @@ func TestSyntheticStratagemCatalogCompleteness(t *testing.T) {
 	eff9001, ok := g.EffectsByID[9001]
 	if !ok || !eff9001.Synthetic || eff9001.EffectType != 32 || eff9001.GroupLabel != "临时配发战备" {
 		t.Fatalf("unexpected embedded #9001 effect: ok=%v %+v", ok, eff9001)
+	}
+	for id, want := range map[int]struct {
+		mixID uint32
+		code  string
+	}{
+		1439: {2257364273, "↑←↓↓↑↑"},
+		1440: {1402882285, "↑←←→↓↓"},
+	} {
+		eff, ok := g.EffectsByID[id]
+		if !ok || eff.Synthetic || eff.EffectType != 32 || eff.GroupLabel != "临时配发战备" || eff.StratagemCategory != "buzzard" || eff.MixID != want.mixID || eff.CallInCode != want.code {
+			t.Fatalf("unexpected official Buzzard #%d effect: ok=%v %+v", id, ok, eff)
+		}
+	}
+	if _, still9003 := g.EffectsByID[9003]; still9003 {
+		t.Fatalf("expected #9003 removed from embedded catalog")
+	}
+	if _, still9005 := g.EffectsByID[9005]; still9005 {
+		t.Fatalf("expected #9005 removed from embedded catalog")
 	}
 }
 
