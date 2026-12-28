@@ -37,6 +37,40 @@ func TestLoadEmbeddedAndSectors(t *testing.T) {
 	if se == nil || se.NameZH != "超级地球" {
 		t.Fatalf("expected planet 0 to be Super Earth (超级地球), got %+v", se)
 	}
+	for _, tc := range []struct {
+		id       int
+		nameZH   string
+		nameEN   string
+		sectorZH string
+		sectorEN string
+		wantX    float64
+		wantY    float64
+	}{
+		{184, "哈卓毕亚斯", "HYDROBIUS", "欧米茄", "Omega", -0.04842106, -0.70721954},
+		{228, "新戈23", "SENGE 23", "欧米茄", "Omega", -0.037947383, -0.8437918},
+	} {
+		p := g.PlanetsByID[tc.id]
+		if p == nil || p.Unlisted {
+			t.Fatalf("expected planet #%d (%s) to be listed on starmap, got %+v", tc.id, tc.nameZH, p)
+		}
+		if p.NameZH != tc.nameZH || p.NameEN != tc.nameEN || p.SectorZH != tc.sectorZH || p.SectorEN != tc.sectorEN {
+			t.Fatalf("unexpected planet #%d metadata: %+v", tc.id, p)
+		}
+		if math.Abs(p.X-tc.wantX) > 1e-6 || math.Abs(p.Y-tc.wantY) > 1e-6 {
+			t.Fatalf("unexpected planet #%d coords: (%v, %v), want (%v, %v)", tc.id, p.X, p.Y, tc.wantX, tc.wantY)
+		}
+		if !slices.Contains(g.Planets, p) {
+			t.Fatalf("expected planet #%d (%s) to be included in g.Planets", tc.id, tc.nameZH)
+		}
+	}
+	for _, hiddenID := range []int{264, 265} {
+		if p := g.PlanetsByID[hiddenID]; p == nil || !p.Unlisted {
+			t.Fatalf("expected sentinel planet #%d to remain unlisted, got %+v", hiddenID, p)
+		}
+	}
+	if len(g.Planets) != 271 {
+		t.Fatalf("expected 271 listed planets (273 minus 264/265), got %d", len(g.Planets))
+	}
 }
 
 func TestApplyWarDataAndDefenseProgress(t *testing.T) {
@@ -230,17 +264,17 @@ func TestCatalogCategoriesAndCorrectedLabels(t *testing.T) {
 	}
 
 	allowedGroups := map[string]bool{
-		"敌情与变种":     true,
-		"兵种激增":      true,
-		"临时配发战备":    true,
-		"冷却与重装":     true,
-		"作战增减益":     true,
-		"弹药与补给":     true,
-		"星球环境与通路":   true,
-		"空间站与战术行动":  true,
-		"设施与星球标记":   true,
-		"配套星图词条":    true,
-		"未解效果":      true,
+		"敌情与变种":    true,
+		"兵种激增":     true,
+		"临时配发战备":   true,
+		"冷却与重装":    true,
+		"作战增减益":    true,
+		"弹药与补给":    true,
+		"星球环境与通路":  true,
+		"空间站与战术行动": true,
+		"设施与星球标记":  true,
+		"配套星图词条":   true,
+		"未解效果":     true,
 	}
 	expectedUnknown := map[int]bool{
 		1: true, 13: true, 1126: true, 1131: true, 1132: true, 1136: true,

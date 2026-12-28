@@ -3347,12 +3347,12 @@
     "HYDROBIUS": {
       "cn": "哈卓毕亚斯",
       "system": "欧米茄",
-      "ID": 281,
+      "ID": 184,
       "position": {
-        "x": -0.409,
-        "y": -0.681
+        "x": -0.04842106,
+        "y": -0.70721954
       },
-      "sector_en": "Void"
+      "sector_en": "Omega"
     },
     "KARLIA": {
       "cn": "可利亚",
@@ -3387,12 +3387,12 @@
     "SENGE 23": {
       "cn": "新戈23",
       "system": "欧米茄",
-      "ID": 280,
+      "ID": 228,
       "position": {
-        "x": -0.402,
-        "y": -0.793
+        "x": -0.037947383,
+        "y": -0.8437918
       },
-      "sector_en": "Void"
+      "sector_en": "Omega"
     },
     "SETIA": {
       "cn": "赛提亚",
