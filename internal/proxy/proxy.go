@@ -33,7 +33,7 @@ import (
 
 var (
 	statusPathRe     = regexp.MustCompile(`(?i)^/api/WarSeason/([0-9]+)/Status/?$`)
-	warInfoPathRe    = regexp.MustCompile(`(?i)^/api/WarSeason/([0-9]+)/WarInfo/?$`)
+	warInfoPathRe    = regexp.MustCompile(`(?i)^(?:/api)?/WarSeason/([0-9]+)/WarInfo/?$`)
 	effectsPathRe    = regexp.MustCompile(`(?i)^/api/WarSeason/GalacticWarEffects/?$`)
 	gameClientPathRe    = regexp.MustCompile(`(?i)^/api/Configuration/GameClient/?$`)
 	progItemsPathRe     = regexp.MustCompile(`(?i)^/api/Progression/items/?$`)
@@ -72,6 +72,11 @@ type Stats struct {
 	ArmoryInventoryHits    int
 	ArmoryInventoryAdded   int
 	AppliedArmoryDigest    string
+	WarInfoHits            int
+	WarInfoRewrites        int
+	TerrainAppliedCount    int
+	AppliedTerrainDigest   string
+	LastTerrainSummary     string
 	GameClientRewrites     int
 	CatalogCount          int
 	WarID              int
@@ -108,6 +113,7 @@ type Server struct {
 	onUpdate      func()
 	onLiveStatus  func(raw []byte)
 	onLiveEffects func(raw []byte)
+	onLiveWarInfo func(raw []byte)
 
 	lastWarInfoAttempt map[[2]int]time.Time
 	statusCacheTTL     time.Duration
@@ -179,6 +185,13 @@ func (s *Server) SetOnLiveEffects(fn func(raw []byte)) {
 	s.mu.Unlock()
 }
 
+// SetOnLiveWarInfo registers an optional callback invoked with raw (unrewritten) /WarInfo payloads.
+func (s *Server) SetOnLiveWarInfo(fn func(raw []byte)) {
+	s.mu.Lock()
+	s.onLiveWarInfo = fn
+	s.mu.Unlock()
+}
+
 // SetProfileDir configures the profile directory used for disk plan sync and privacy-safe proxy traces.
 func (s *Server) SetProfileDir(dir string) {
 	s.mu.Lock()
@@ -247,8 +260,12 @@ func summarizePlan(plan config.Plan) string {
 	if plan.Armory.Enabled && plan.Armory.HasAnyUnlock() {
 		armoryTag = " armory=on"
 	}
-	return fmt.Sprintf("targets=%d [%s] globalDis=%d overrides=%d%s",
-		len(plan.Targets), strings.Join(parts, ","), len(plan.DisabledGlobalEffects), len(plan.EffectValueOverrides), armoryTag)
+	terrainTag := ""
+	if plan.Terrain.Enabled && plan.Terrain.HasAnyOverride() {
+		terrainTag = fmt.Sprintf(" terrain=%d", len(plan.Terrain.Overrides))
+	}
+	return fmt.Sprintf("targets=%d [%s] globalDis=%d overrides=%d%s%s",
+		len(plan.Targets), strings.Join(parts, ","), len(plan.DisabledGlobalEffects), len(plan.EffectValueOverrides), armoryTag, terrainTag)
 }
 
 func (s *Server) resetTraceLog() {
@@ -429,6 +446,9 @@ func (s *Server) syncPlanFromDiskIfChanged() {
 	if _, err := config.NormalizeArmory(loaded); err != nil {
 		return
 	}
+	if _, err := config.NormalizeTerrain(loaded); err != nil {
+		return
+	}
 
 	s.mu.Lock()
 	s.lastPlanFileMod = info.ModTime()
@@ -474,6 +494,9 @@ func (s *Server) UpdatePlan(plan config.Plan) {
 	}
 	if s.plan.Armory.Enabled && s.plan.Armory.HasAnyUnlock() {
 		extras = append(extras, "已启用军械库装备解锁")
+	}
+	if s.plan.Terrain.Enabled && s.plan.Terrain.HasAnyOverride() {
+		extras = append(extras, fmt.Sprintf("%d 颗地形替换（重启游戏生效）", len(s.plan.Terrain.Overrides)))
 	}
 	if len(extras) > 0 {
 		s.stats.LastMessage = fmt.Sprintf("配置已更新（%d 颗启用星球，%s）[%s]，等待游戏下次刷新", countEnabled(s.plan), strings.Join(extras, "，"), tag)
@@ -1046,9 +1069,32 @@ func (s *Server) handleTargetMITM(clientConn net.Conn, br *bufio.Reader) {
 						resp.ContentLength = int64(len(outBody))
 					}
 				case isWarInfo:
+					wid := 0
 					if m := warInfoPathRe.FindStringSubmatch(path); len(m) == 2 {
-						wid, _ := strconv.Atoi(m[1])
-						s.handleObservedWarInfo(wid, plain)
+						wid, _ = strconv.Atoi(m[1])
+					}
+					// Always observe and emit the clean upstream WarInfo before applying local terrain rewrites.
+					s.handleObservedWarInfo(wid, plain)
+					s.mu.RLock()
+					wiCB := s.onLiveWarInfo
+					s.mu.RUnlock()
+					if wiCB != nil {
+						wiCB(plain)
+					}
+					stripResponseCacheHeaders(resp)
+					s.syncPlanFromDiskIfChanged()
+					patched, changed := s.handleWarInfoRewrite(wid, plain)
+					if changed {
+						outBody = patched
+						rebuilt = true
+						if wasGz {
+							resp.Header.Del("Content-Encoding")
+						}
+						resp.TransferEncoding = nil
+						resp.Header.Del("Transfer-Encoding")
+						resp.Header.Set("Content-Length", strconv.Itoa(len(outBody)))
+						resp.ContentLength = int64(len(outBody))
+						s.InvalidateStatusCache()
 					}
 				case isGameClient:
 					s.mu.RLock()
@@ -1411,6 +1457,88 @@ func (s *Server) handleObservedWarInfo(warID int, plain []byte) {
 	s.appendLogLocked(fmt.Sprintf("已采集 WarInfo (warId=%d)", warID))
 	s.mu.Unlock()
 	s.notify()
+}
+
+func (s *Server) handleWarInfoRewrite(warID int, plain []byte) ([]byte, bool) {
+	s.mu.Lock()
+	plan := s.plan.Clone()
+	s.stats.WarInfoHits++
+	s.mu.Unlock()
+
+	terrainDigest := plan.Terrain.Digest()
+	patched, report, err := RewriteWarInfo(plain, plan, catalog.LoadTerrain())
+
+	s.mu.Lock()
+	if err != nil {
+		s.stats.LastMessage = "WarInfo 地形改写跳过: " + err.Error()
+		s.stats.LastTerrainSummary = err.Error()
+		s.appendLogLocked(s.stats.LastMessage)
+		s.mu.Unlock()
+		s.writeTrace("WARINFO_REWRITE_ERR war=%d err=%q", warID, err.Error())
+		go s.notify()
+		return plain, false
+	}
+
+	if len(report.Applied) > 0 {
+		s.stats.WarInfoRewrites++
+		s.stats.TerrainAppliedCount = len(report.Applied)
+		s.stats.AppliedTerrainDigest = terrainDigest
+		var notes []string
+		if report.BiomeSynced > 0 {
+			notes = append(notes, fmt.Sprintf("同步 biomeId %d", report.BiomeSynced))
+		}
+		if report.CrossLayoutCount > 0 {
+			notes = append(notes, fmt.Sprintf("跨布局 %d", report.CrossLayoutCount))
+		}
+		if report.RegionRiskCount > 0 {
+			notes = append(notes, fmt.Sprintf("含城市 %d", report.RegionRiskCount))
+		}
+		if len(report.SkippedStale) > 0 {
+			notes = append(notes, fmt.Sprintf("过期跳过 %d", len(report.SkippedStale)))
+		}
+		if len(report.SkippedInvalid) > 0 {
+			notes = append(notes, fmt.Sprintf("无效/模板跳过 %d", len(report.SkippedInvalid)))
+		}
+		summary := fmt.Sprintf("已替换 %d 颗星球地形", len(report.Applied))
+		if len(notes) > 0 {
+			summary += "（" + strings.Join(notes, "，") + "）"
+		}
+		s.stats.LastTerrainSummary = summary
+		s.stats.LastMessage = fmt.Sprintf("WarInfo 改写 #%d：%s", s.stats.WarInfoRewrites, summary)
+		s.appendLogLocked(s.stats.LastMessage)
+		s.mu.Unlock()
+		s.writeTrace("WARINFO_REWRITE war=%d layout=%d applied=%d biomeSynced=%d crossLayout=%d regionRisk=%d skippedStale=%v skippedInvalid=%v",
+			warID, report.LayoutVersion, len(report.Applied), report.BiomeSynced, report.CrossLayoutCount, report.RegionRiskCount, report.SkippedStale, report.SkippedInvalid)
+		go s.notify()
+		return patched, true
+	}
+
+	if plan.Terrain.Enabled && plan.Terrain.HasAnyOverride() {
+		var skipNotes []string
+		if len(report.SkippedStale) > 0 {
+			skipNotes = append(skipNotes, fmt.Sprintf("原版地形已变化跳过 %d 颗", len(report.SkippedStale)))
+		}
+		if len(report.SkippedInvalid) > 0 {
+			skipNotes = append(skipNotes, fmt.Sprintf("无效或模板拦截 %d 颗", len(report.SkippedInvalid)))
+		}
+		if len(skipNotes) > 0 {
+			s.stats.LastTerrainSummary = strings.Join(skipNotes, "，")
+			s.stats.LastMessage = "WarInfo 未应用地形替换：" + s.stats.LastTerrainSummary
+			s.appendLogLocked(s.stats.LastMessage)
+		} else {
+			s.stats.AppliedTerrainDigest = terrainDigest
+			s.stats.LastTerrainSummary = "已收到 WarInfo（无需变更）"
+		}
+	} else {
+		s.stats.AppliedTerrainDigest = ""
+		s.stats.TerrainAppliedCount = 0
+		s.stats.LastTerrainSummary = "已收到 WarInfo（未启用地形替换）"
+	}
+	s.mu.Unlock()
+	s.writeTrace("WARINFO_PASSTHROUGH war=%d enabled=%v overrides=%d stale=%v invalid=%v",
+		warID, plan.Terrain.Enabled, len(plan.Terrain.Overrides), report.SkippedStale, report.SkippedInvalid)
+	go s.notify()
+	return plain, false
 }
 
 // ensureFreshRegionReference fetches /api/WarSeason/{warId}/WarInfo on-demand when

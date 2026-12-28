@@ -1204,3 +1204,106 @@ func TestRewriteArmoryCatalogAndInventory(t *testing.T) {
 		}
 	}
 }
+
+func TestRewriteWarInfoTerrainSafetyAndBiomeSync(t *testing.T) {
+	cat := catalog.LoadTerrain()
+	raw := []byte(`{
+		"warId": 801,
+		"layoutVersion": 730,
+		"planetInfos": [
+			{"index": 9, "settingsHash": 1025193891, "planetBiomeId32": 46552461, "planetNameId32": 1748948844},
+			{"index": 43, "settingsHash": 1678797801, "planetBiomeId32": 46552461, "planetNameId32": 2324026679},
+			{"index": 100, "settingsHash": 3515299681, "planetBiomeId32": 584272944, "planetNameId32": 1815342243}
+		],
+		"planetRegions": [
+			{"planetIndex": 43, "regionIndex": 0, "settingsHash": 12345, "maxHealth": 500000, "regionSize": 2, "flags": 0}
+		]
+	}`)
+
+	// 1. Disabled terrain plan returns exact raw bytes untouched
+	offOut, offRep, err := RewriteWarInfo(raw, config.Plan{Schema: 2}, cat)
+	if err != nil || !bytes.Equal(offOut, raw) || len(offRep.Applied) != 0 {
+		t.Fatalf("expected no-op when disabled, err=%v rep=%+v", err, offRep)
+	}
+
+	// 2. Mixed plan: #9 same-layout PINE TAR (2994862260), #43 stale expected hash skipped, #100 template row blocked
+	plan := config.Plan{
+		Schema: 2,
+		Terrain: config.TerrainPlan{
+			Enabled: true,
+			Overrides: []config.TerrainOverride{
+				{Planet: 9, SourceSettingsHash: 2994862260, ExpectedSettingsHash: 1025193891},
+				{Planet: 43, SourceSettingsHash: 2994862260, ExpectedSettingsHash: 999999}, // stale
+				{Planet: 100, SourceSettingsHash: 2100206204, ExpectedSettingsHash: 3515299681}, // abstract template
+			},
+		},
+	}
+	out, rep, err := RewriteWarInfo(raw, plan, cat)
+	if err != nil {
+		t.Fatalf("RewriteWarInfo failed: %v", err)
+	}
+	if len(rep.Applied) != 1 || rep.Applied[9] != 2994862260 || rep.BiomeSynced != 1 {
+		t.Fatalf("unexpected report: %+v", rep)
+	}
+	if len(rep.SkippedStale) != 1 || rep.SkippedStale[0] != 43 {
+		t.Fatalf("expected planet 43 skipped as stale, got %+v", rep.SkippedStale)
+	}
+	if len(rep.SkippedInvalid) != 1 || rep.SkippedInvalid[0] != 100 {
+		t.Fatalf("expected template row for planet 100 blocked, got %+v", rep.SkippedInvalid)
+	}
+	doc, err := decodeJSONObject(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	infos, _ := asSlice(doc["planetInfos"])
+	p9 := infos[0].(map[string]any)
+	p43 := infos[1].(map[string]any)
+	p100 := infos[2].(map[string]any)
+	if h, _ := asUint32(p9["settingsHash"]); h != 2994862260 {
+		t.Fatalf("expected planet 9 settingsHash=2994862260, got %v", p9["settingsHash"])
+	}
+	if b, _ := asUint32(p9["planetBiomeId32"]); b != 2100206204 {
+		t.Fatalf("expected planet 9 biomeId32 synced to 2100206204, got %v", p9["planetBiomeId32"])
+	}
+	if h, _ := asUint32(p43["settingsHash"]); h != 1678797801 {
+		t.Fatalf("expected stale planet 43 untouched, got %v", p43["settingsHash"])
+	}
+	if h, _ := asUint32(p100["settingsHash"]); h != 3515299681 {
+		t.Fatalf("expected template-blocked planet 100 untouched, got %v", p100["settingsHash"])
+	}
+	// Verify planetRegions completely preserved
+	regs, _ := asSlice(doc["planetRegions"])
+	if len(regs) != 1 {
+		t.Fatalf("expected 1 preserved region, got %d", len(regs))
+	}
+	reg0 := regs[0].(map[string]any)
+	if h, _ := asUint32(reg0["settingsHash"]); h != 12345 {
+		t.Fatalf("expected region settingsHash untouched, got %v", reg0["settingsHash"])
+	}
+
+	// 3. KeepOriginalBiomeID=true preserves planetBiomeId32; AllowExperimental=true allows template; cross-layout & region counters work
+	planExp := config.Plan{
+		Schema: 2,
+		Terrain: config.TerrainPlan{
+			Enabled:             true,
+			KeepOriginalBiomeID: true,
+			AllowExperimental:   true,
+			Overrides: []config.TerrainOverride{
+				{Planet: 43, SourceSettingsHash: 2994862260, ExpectedSettingsHash: 1678797801},
+				{Planet: 100, SourceSettingsHash: 2100206204, ExpectedSettingsHash: 3515299681},
+			},
+		},
+	}
+	outExp, repExp, err := RewriteWarInfo(raw, planExp, cat)
+	if err != nil {
+		t.Fatalf("RewriteWarInfo experimental failed: %v", err)
+	}
+	if len(repExp.Applied) != 2 || repExp.BiomeSynced != 0 || repExp.CrossLayoutCount != 1 || repExp.RegionRiskCount != 1 {
+		t.Fatalf("unexpected experimental report: %+v", repExp)
+	}
+	docExp, _ := decodeJSONObject(outExp)
+	infosExp, _ := asSlice(docExp["planetInfos"])
+	if b, _ := asUint32(infosExp[1].(map[string]any)["planetBiomeId32"]); b != 46552461 {
+		t.Fatalf("expected KeepOriginalBiomeID to preserve biomeId32=46552461, got %v", b)
+	}
+}

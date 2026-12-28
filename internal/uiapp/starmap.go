@@ -784,6 +784,15 @@ func (a *App) buildStarMap(c *ui.Context) {
 					}
 					p.StrokeDashed(ui.Rect{X: sx - tr, Y: sy - tr, W: 2 * tr, H: 2 * tr}, ringCol, tr, 1.7)
 				}
+				if a.plan.Terrain.Enabled {
+					if _, hasTer := a.plan.Terrain.OverrideFor(pl.ID); hasTer {
+						terR := rad + 4.8
+						if hasTarget {
+							terR = rad + 8.6
+						}
+						p.Stroke(ui.Rect{X: sx - terR, Y: sy - terR, W: 2 * terR, H: 2 * terR}, GreenOK.Alpha(0.88), terR, 1.6)
+					}
+				}
 
 				if isSelected {
 					sr := rad + 7.2
@@ -988,11 +997,19 @@ func (a *App) paintHoverTooltip(p *ui.Painter, r ui.Rect, hp *catalog.Planet, ta
 	cardW := float32(252) * s
 	hasRegions := len(hp.Regions) > 0
 	tgt, hasTarget := targetMap[hp.ID]
+	var terOv config.TerrainOverride
+	hasTerrain := false
+	if a.plan.Terrain.Enabled {
+		terOv, hasTerrain = a.plan.Terrain.OverrideFor(hp.ID)
+	}
 	cardH := float32(138) * s
 	if hasRegions {
 		cardH += float32(18) * s
 	}
 	if hasTarget {
+		cardH += float32(18) * s
+	}
+	if hasTerrain {
 		cardH += float32(18) * s
 	}
 	tx := r.X + mClamp(a.starMap.PointerX+14, 8, r.W-cardW-10)
@@ -1050,6 +1067,14 @@ func (a *App) paintHoverTooltip(p *ui.Painter, r ui.Rect, hp *catalog.Planet, ta
 			state = "已配置（暂停）"
 		}
 		p.Text(card.X+10, curY, fmt.Sprintf("%s · +%d / -%d 效果", state, len(tgt.Effects), len(tgt.DisabledNativeEffects)), a.fs(11), CyanActive)
+		curY += 18 * s
+	}
+	if hasTerrain {
+		dstName := fmt.Sprintf("#%d", terOv.SourceSettingsHash)
+		if te, ok := catalog.LoadTerrain().ByHash(terOv.SourceSettingsHash); ok {
+			dstName = te.DisplayName()
+		}
+		p.Text(card.X+10, curY, truncateRunes("地形替换: "+dstName, 30), a.fs(10.5), GreenOK)
 		curY += 18 * s
 	}
 	p.Text(card.X+10, curY, "单击选中配置 · Ctrl+单击多选", a.fs(10), TextMute)

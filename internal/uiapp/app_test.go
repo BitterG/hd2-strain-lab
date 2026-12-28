@@ -1623,5 +1623,92 @@ func TestUIGlobalEffects1437And1438AndDynamicResolution(t *testing.T) {
 	}
 }
 
+func TestUIViewTerrainTabAndSyncCode(t *testing.T) {
+	prof := t.TempDir()
+	t.Setenv("HD2_MY_CPV_PROFILE", prof)
+
+	app, err := NewApp()
+	if err != nil {
+		t.Fatalf("NewApp failed: %v", err)
+	}
+	defer app.stopProxy()
+
+	// Seed a variant target and armory option to prove importing a terrain sync code never clobbers them.
+	seedPlan := app.plan.Clone()
+	seedPlan.Targets = []config.PlanetTarget{{Planet: 9, Enabled: true, Effects: []int{1202}}}
+	seedPlan.Armory = config.ArmoryPlan{Enabled: true, UnlockPrimary: true}
+	if err := app.commitPlan(seedPlan); err != nil {
+		t.Fatalf("seed commitPlan failed: %v", err)
+	}
+
+	tt := ui.NewTester(app.View, 1380, 900)
+
+	// 1. Select swamp planet #9 (FORNSKOGUR II, PlanetLayoutId=0xCE7369C5 — same layout as PINE TAR)
+	swamp := app.galaxy.PlanetsByID[9]
+	if swamp == nil || swamp.PlanetLayoutID != 0xCE7369C5 {
+		t.Fatalf("expected planet #9 with layout 0xCE7369C5, got %+v", swamp)
+	}
+	app.selectedIDs = []int{9}
+	app.syncDraftFromSelection()
+
+	// 2. Switch to 地形地貌 tab (rightTab=3)
+	if err := tt.Click("地形地貌"); err != nil {
+		t.Fatalf("click 地形地貌 tab failed: %v", err)
+	}
+	if app.rightTab != 3 || !tt.HasText("星球地形地貌替换（WarInfo）") {
+		t.Fatalf("expected rightTab=3 and terrain panel visible, rightTab=%d texts=%v", app.rightTab, tt.Texts())
+	}
+
+	// 3. Default filter is 同布局兼容(推荐); search PINE TAR and click it
+	app.terrainQuery = "PINE TAR"
+	if err := tt.Click("同布局兼容(推荐)"); err != nil {
+		t.Fatalf("click filter chip failed: %v", err)
+	}
+	if !tt.HasText("寒带针叶林 · PINE TAR") {
+		t.Fatalf("expected PINE TAR visible under same-layout filter for planet #9, texts=%v", tt.Texts())
+	}
+	if err := tt.Click("寒带针叶林 · PINE TAR"); err != nil {
+		t.Fatalf("click PINE TAR failed: %v", err)
+	}
+	if !app.plan.Terrain.Enabled || len(app.plan.Terrain.Overrides) != 1 || app.plan.Terrain.Overrides[0].SourceSettingsHash != 2994862260 {
+		t.Fatalf("unexpected terrain plan after selecting PINE TAR: %+v", app.plan.Terrain)
+	}
+	if !tt.HasText("地形替换 ×1") {
+		t.Fatalf("expected header badge 地形替换 ×1, texts=%v", tt.Texts())
+	}
+
+	// 4. Reload from disk and verify persistence
+	reloaded, err := config.LoadPlan(prof)
+	if err != nil {
+		t.Fatalf("LoadPlan failed: %v", err)
+	}
+	if !reloaded.Terrain.Enabled || len(reloaded.Terrain.Overrides) != 1 || reloaded.Terrain.Overrides[0].SourceSettingsHash != 2994862260 {
+		t.Fatalf("expected persisted terrain override after reload, got %+v", reloaded.Terrain)
+	}
+
+	// 5. Generate sync code, clear all terrain, import sync code, verify terrain restored & variants/armory untouched
+	syncCode, err := config.EncodeTerrainSyncCode(app.plan.Terrain)
+	if err != nil {
+		t.Fatalf("EncodeTerrainSyncCode failed: %v", err)
+	}
+	if err := tt.Click("清空全部地形"); err != nil {
+		t.Fatalf("click 清空全部地形 failed: %v", err)
+	}
+	if app.plan.Terrain.Enabled || len(app.plan.Terrain.Overrides) != 0 {
+		t.Fatalf("expected terrain cleared, got %+v", app.plan.Terrain)
+	}
+	app.terrainSyncInput = syncCode
+	if err := tt.Click("导入同步码"); err != nil {
+		t.Fatalf("click 导入同步码 failed: %v", err)
+	}
+	if !app.plan.Terrain.Enabled || len(app.plan.Terrain.Overrides) != 1 || app.plan.Terrain.Overrides[0].SourceSettingsHash != 2994862260 {
+		t.Fatalf("expected terrain restored via sync code, got %+v", app.plan.Terrain)
+	}
+	if len(app.plan.Targets) != 1 || app.plan.Targets[0].Planet != 9 || !app.plan.Armory.UnlockPrimary {
+		t.Fatalf("expected importing terrain sync code to preserve Targets and Armory, got targets=%+v armory=%+v",
+			app.plan.Targets, app.plan.Armory)
+	}
+}
+
 
 

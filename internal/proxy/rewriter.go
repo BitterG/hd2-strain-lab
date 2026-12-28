@@ -1498,3 +1498,130 @@ func RewriteGameClientPolling(raw []byte, statusPollSeconds int) ([]byte, bool, 
 	}
 	return patched, true, prev, nil
 }
+
+// WarInfoRewriteReport summarizes terrain/biome changes applied to a WarInfo response.
+type WarInfoRewriteReport struct {
+	WarID            int
+	LayoutVersion    int
+	Applied          map[int]uint32 // planetIndex -> new settingsHash
+	Original         map[int]uint32 // planetIndex -> original settingsHash
+	BiomeSynced      int
+	SkippedStale     []int
+	SkippedInvalid   []int
+	CrossLayoutCount int
+	RegionRiskCount  int
+}
+
+// RewriteWarInfo safely rewrites planetInfos[].settingsHash (and optionally planetBiomeId32)
+// inside GET /api/WarSeason/{warId}/WarInfo while leaving planetRegions, positions, waypoints,
+// and planetNameId32 untouched.
+func RewriteWarInfo(raw []byte, plan config.Plan, cat *catalog.TerrainCatalog) ([]byte, WarInfoRewriteReport, error) {
+	var report WarInfoRewriteReport
+	if !plan.Terrain.Enabled || len(plan.Terrain.Overrides) == 0 {
+		return raw, report, nil
+	}
+	norm, err := config.NormalizeTerrain(plan)
+	if err != nil {
+		return raw, report, err
+	}
+	if len(norm.Overrides) == 0 {
+		return raw, report, nil
+	}
+
+	doc, err := decodeJSONObject(raw)
+	if err != nil {
+		return raw, report, err
+	}
+	infos, ok := asSlice(doc["planetInfos"])
+	if !ok {
+		return raw, report, fmt.Errorf("WarInfo 缺少 planetInfos 数组")
+	}
+	report.WarID, _ = asInt(doc["warId"])
+	report.LayoutVersion, _ = asInt(doc["layoutVersion"])
+
+	overrideByPlanet := make(map[int]config.TerrainOverride, len(norm.Overrides))
+	for _, ov := range norm.Overrides {
+		overrideByPlanet[ov.Planet] = ov
+	}
+
+	hasRegions := make(map[int]bool)
+	if regions, okReg := asSlice(doc["planetRegions"]); okReg {
+		for _, r := range regions {
+			if rm, okRM := asMap(r); okRM {
+				if pid, okPID := asInt(rm["planetIndex"]); okPID {
+					hasRegions[pid] = true
+				}
+			}
+		}
+	}
+
+	for _, item := range infos {
+		row, okRow := asMap(item)
+		if !okRow {
+			continue
+		}
+		pid, okPID := asInt(row["index"])
+		if !okPID {
+			continue
+		}
+		ov, want := overrideByPlanet[pid]
+		if !want {
+			continue
+		}
+		origHash, okHash := asUint32(row["settingsHash"])
+		if !okHash {
+			report.SkippedInvalid = append(report.SkippedInvalid, pid)
+			continue
+		}
+
+		var targetEntry catalog.TerrainEntry
+		hasCatEntry := false
+		if cat != nil {
+			targetEntry, hasCatEntry = cat.ByHash(ov.SourceSettingsHash)
+			if !hasCatEntry || (targetEntry.IsTemplate && !norm.AllowExperimental) {
+				report.SkippedInvalid = append(report.SkippedInvalid, pid)
+				continue
+			}
+		}
+
+		if ov.ExpectedSettingsHash != 0 && origHash != ov.ExpectedSettingsHash {
+			report.SkippedStale = append(report.SkippedStale, pid)
+			continue
+		}
+		if origHash == ov.SourceSettingsHash {
+			continue
+		}
+
+		row["settingsHash"] = ov.SourceSettingsHash
+		if report.Applied == nil {
+			report.Applied = make(map[int]uint32)
+			report.Original = make(map[int]uint32)
+		}
+		report.Applied[pid] = ov.SourceSettingsHash
+		report.Original[pid] = origHash
+
+		if !norm.KeepOriginalBiomeID && hasCatEntry && targetEntry.BiomeHash != 0 {
+			if prevBiome, _ := asUint32(row["planetBiomeId32"]); prevBiome != targetEntry.BiomeHash {
+				row["planetBiomeId32"] = targetEntry.BiomeHash
+				report.BiomeSynced++
+			}
+		}
+		if cat != nil && hasCatEntry {
+			if origEntry, okOrig := cat.ByHash(origHash); okOrig && origEntry.PlanetLayoutID != targetEntry.PlanetLayoutID {
+				report.CrossLayoutCount++
+			}
+		}
+		if hasRegions[pid] {
+			report.RegionRiskCount++
+		}
+	}
+
+	if len(report.Applied) == 0 {
+		return raw, report, nil
+	}
+	patched, err := json.Marshal(doc)
+	if err != nil {
+		return raw, report, err
+	}
+	return patched, report, nil
+}

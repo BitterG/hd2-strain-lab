@@ -26,5 +26,8 @@ var WaypointsJSON []byte
 //go:embed planet_metadata.json
 var PlanetMetadataJSON []byte
 
+//go:embed terrain_catalog.json
+var TerrainCatalogJSON []byte
+
 //go:embed app_icon.png
 var AppIconPNG []byte

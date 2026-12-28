@@ -69,7 +69,7 @@ type App struct {
 	planetListState    ui.ListState
 
 	// Right console state
-	rightTab           int // 0=Variants, 1=Armory, 2=Proxy
+	rightTab           int // 0=Variants, 1=Armory, 2=Proxy, 3=Terrain
 	showCampaignCfg    bool
 	effectQuery        string
 	effectGroup        string
@@ -82,6 +82,12 @@ type App struct {
 	armorySubFilter     int // 0=全部装备, 1=主武器, 2=副武器, 3=投掷物, 4=实验性战备, 5=已自选
 	armoryCustomIDInput string
 	armoryListState     ui.ListState
+
+	// Terrain swap tab state
+	terrainQuery     string
+	terrainSubFilter int // 0=同布局兼容(推荐), 1=隐藏未启用, 2=全部可用, 3=特殊/开发
+	terrainSyncInput string
+	terrainListState ui.ListState
 
 	// Draft target being edited for selected planet(s)
 	draft          config.PlanetTarget
@@ -168,6 +174,14 @@ func NewApp() (*App, error) {
 		if app.win != nil {
 			app.win.Update(func() {
 				_ = app.galaxy.ApplyEffectsBytes(cp)
+			})
+		}
+	})
+	app.proxySrv.SetOnLiveWarInfo(func(raw []byte) {
+		cp := append([]byte(nil), raw...)
+		if app.win != nil {
+			app.win.Update(func() {
+				_ = app.galaxy.ApplyWarInfoBytes(cp)
 			})
 		}
 	})
@@ -423,6 +437,14 @@ func (a *App) buildHeader(c *ui.Context) {
 				})
 				if armPill.Clicked() {
 					a.rightTab = 1
+				}
+			}
+			if a.plan.Terrain.Enabled && a.plan.Terrain.HasAnyOverride() {
+				terPill := ui.Box(c.Key("hdr-terrain")).Padding(2, 7).Radius(999).Background(CyanActive.Alpha(0.16)).Border(1, CyanActive.Alpha(0.65)).Cursor(ui.CursorPointer).Children(func() {
+					ui.Textf(c, "地形替换 ×%d", len(a.plan.Terrain.Overrides)).FontSize(a.fs(10)).Bold().TextColor(CyanBright)
+				})
+				if terPill.Clicked() {
+					a.rightTab = 3
 				}
 			}
 		})
@@ -1149,6 +1171,11 @@ func (a *App) commitPlan(candidate config.Plan) error {
 		return err
 	}
 	candidate.Armory = normArmory
+	normTerrain, err := config.NormalizeTerrain(candidate)
+	if err != nil {
+		return err
+	}
+	candidate.Terrain = normTerrain
 	if err := config.SavePlan(a.profileDir, candidate); err != nil {
 		return err
 	}
@@ -1253,6 +1280,11 @@ func (a *App) importPlanBytes(raw []byte) error {
 		return err
 	}
 	p.Armory = normArmory
+	normTerrain, err := config.NormalizeTerrain(p)
+	if err != nil {
+		return err
+	}
+	p.Terrain = normTerrain
 	a.plan = p
 	if a.valueOverrideInputs != nil {
 		clear(a.valueOverrideInputs)

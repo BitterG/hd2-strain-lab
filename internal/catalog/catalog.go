@@ -222,6 +222,10 @@ type Planet struct {
 	EventMaxHealth   float64        `json:"event_max_health"`
 	Waypoints        []int          `json:"waypoints"`
 	HasNativeRegions bool           `json:"has_native_regions"`
+	SettingsHash     uint32         `json:"settings_hash,omitempty"`
+	PlanetBiomeID32  uint32         `json:"planet_biome_id32,omitempty"`
+	PlanetNameID32   uint32         `json:"planet_name_id32,omitempty"`
+	PlanetLayoutID   uint32         `json:"planet_layout_id,omitempty"`
 	BiomeKey         string         `json:"biome_key"`
 	BiomeEN          string         `json:"biome_en"`
 	BiomeZH          string         `json:"biome_zh"`
@@ -367,6 +371,7 @@ type planetMetadataFile struct {
 
 type GalaxyData struct {
 	WarID                int
+	LayoutVersion        int
 	StatusTime           float64
 	Planets              []*Planet
 	PlanetsByID          map[int]*Planet
@@ -612,8 +617,11 @@ type warInfoJSON struct {
 	WarID         int `json:"warId"`
 	LayoutVersion int `json:"layoutVersion"`
 	PlanetInfos   []struct {
-		Index        int     `json:"index"`
-		Position     struct {
+		Index           int    `json:"index"`
+		SettingsHash    uint32 `json:"settingsHash"`
+		PlanetNameID32  uint32 `json:"planetNameId32"`
+		PlanetBiomeID32 uint32 `json:"planetBiomeId32"`
+		Position        struct {
 			X float64 `json:"x"`
 			Y float64 `json:"y"`
 		} `json:"position"`
@@ -742,6 +750,7 @@ func buildGalaxyData(warInfoRaw, statusRaw []byte, sourceNote string) (*GalaxyDa
 
 	g := &GalaxyData{
 		WarID:                st.WarID,
+		LayoutVersion:        wi.LayoutVersion,
 		StatusTime:           st.Time,
 		PlanetsByID:          make(map[int]*Planet),
 		SectorsByName:        make(map[string]*SectorInfo),
@@ -835,16 +844,23 @@ func buildGalaxyData(warInfoRaw, statusRaw []byte, sourceNote string) (*GalaxyDa
 	}
 
 	// Seed planets from WarInfo
+	terrainCat := LoadTerrain()
 	for _, info := range wi.PlanetInfos {
 		p := &Planet{
-			ID:           info.Index,
-			X:            info.Position.X,
-			Y:            info.Position.Y,
-			MaxHealth:    info.MaxHealth,
-			Health:       info.MaxHealth,
-			InitialOwner: info.InitialOwner,
-			Owner:        info.InitialOwner,
-			Waypoints:    append([]int(nil), info.Waypoints...),
+			ID:              info.Index,
+			X:               info.Position.X,
+			Y:               info.Position.Y,
+			MaxHealth:       info.MaxHealth,
+			Health:          info.MaxHealth,
+			InitialOwner:    info.InitialOwner,
+			Owner:           info.InitialOwner,
+			Waypoints:       append([]int(nil), info.Waypoints...),
+			SettingsHash:    info.SettingsHash,
+			PlanetBiomeID32: info.PlanetBiomeID32,
+			PlanetNameID32:  info.PlanetNameID32,
+		}
+		if te, ok := terrainCat.ByHash(info.SettingsHash); ok {
+			p.PlanetLayoutID = te.PlanetLayoutID
 		}
 		if smRow, ok := starByID[p.ID]; ok {
 			p.NameZH = smRow.cn
@@ -1001,29 +1017,62 @@ func buildMetadataOptions(g *GalaxyData, pm *planetMetadataFile) {
 	}
 }
 
+// ApplyWarInfoBytes updates static planet metadata (including settingsHash,
+// planetBiomeId32, planetLayoutId, positions, waypoints, and regions) from raw WarInfo JSON.
+func (g *GalaxyData) ApplyWarInfoBytes(warInfoRaw []byte) error {
+	if g == nil || len(warInfoRaw) == 0 {
+		return nil
+	}
+	var wi warInfoJSON
+	if err := json.Unmarshal(warInfoRaw, &wi); err != nil {
+		return err
+	}
+	if len(wi.PlanetInfos) == 0 {
+		return nil
+	}
+	if wi.WarID > 0 {
+		g.WarID = wi.WarID
+	}
+	if wi.LayoutVersion > 0 {
+		g.LayoutVersion = wi.LayoutVersion
+	}
+	terrainCat := LoadTerrain()
+	for _, info := range wi.PlanetInfos {
+		if p, ok := g.PlanetsByID[info.Index]; ok {
+			if info.MaxHealth > 0 {
+				p.MaxHealth = info.MaxHealth
+			}
+			if len(info.Waypoints) > 0 {
+				p.Waypoints = append([]int(nil), info.Waypoints...)
+			}
+			if info.Position.X != 0 || info.Position.Y != 0 || info.Index == 0 {
+				p.X = info.Position.X
+				p.Y = info.Position.Y
+			}
+			if info.SettingsHash != 0 {
+				p.SettingsHash = info.SettingsHash
+				if te, okT := terrainCat.ByHash(info.SettingsHash); okT {
+					p.PlanetLayoutID = te.PlanetLayoutID
+				}
+			}
+			if info.PlanetBiomeID32 != 0 {
+				p.PlanetBiomeID32 = info.PlanetBiomeID32
+			}
+			if info.PlanetNameID32 != 0 {
+				p.PlanetNameID32 = info.PlanetNameID32
+			}
+		}
+	}
+	if len(wi.PlanetRegions) > 0 {
+		rebuildPlanetRegions(g, wi.PlanetRegions)
+	}
+	return nil
+}
+
 // ApplyWarData updates planet metadata from WarInfo (if provided) and live Status.
 func (g *GalaxyData) ApplyWarData(warInfoRaw, statusRaw []byte, sourceNote string) error {
 	if len(warInfoRaw) > 0 {
-		var wi warInfoJSON
-		if err := json.Unmarshal(warInfoRaw, &wi); err == nil && len(wi.PlanetInfos) > 0 {
-			for _, info := range wi.PlanetInfos {
-				if p, ok := g.PlanetsByID[info.Index]; ok {
-					if info.MaxHealth > 0 {
-						p.MaxHealth = info.MaxHealth
-					}
-					if len(info.Waypoints) > 0 {
-						p.Waypoints = append([]int(nil), info.Waypoints...)
-					}
-					if info.Position.X != 0 || info.Position.Y != 0 || info.Index == 0 {
-						p.X = info.Position.X
-						p.Y = info.Position.Y
-					}
-				}
-			}
-			if len(wi.PlanetRegions) > 0 {
-				rebuildPlanetRegions(g, wi.PlanetRegions)
-			}
-		}
+		_ = g.ApplyWarInfoBytes(warInfoRaw)
 	}
 	return g.ApplyStatusBytes(statusRaw, sourceNote)
 }

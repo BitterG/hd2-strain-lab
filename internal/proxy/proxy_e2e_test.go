@@ -1475,3 +1475,148 @@ func TestProxyE2ETunnelDirectPlayFabViaUpstreamProxyAndPlainHTTP(t *testing.T) {
 		t.Fatalf("unexpected tunnel telemetry: %+v", st)
 	}
 }
+
+func TestProxyE2EWarInfoTerrainRewriteAndFallback(t *testing.T) {
+	profileDir := t.TempDir()
+	cm, err := certs.NewManager(profileDir)
+	if err != nil {
+		t.Fatalf("NewManager failed: %v", err)
+	}
+
+	var sawConditionalHeader bool
+	var upstreamMu sync.Mutex
+	upCert, upPool := makeUpstreamTestCert(t)
+	upstream := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/WarSeason/801/WarInfo" {
+			upstreamMu.Lock()
+			if r.Header.Get("If-None-Match") != "" || r.Header.Get("If-Modified-Since") != "" {
+				sawConditionalHeader = true
+			}
+			upstreamMu.Unlock()
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("ETag", `"warinfo-etag-1"`)
+			w.Header().Set("Content-Encoding", "gzip")
+			var buf bytes.Buffer
+			gz := gzip.NewWriter(&buf)
+			_, _ = gz.Write(assets.WarInfoJSON)
+			_ = gz.Close()
+			_, _ = w.Write(buf.Bytes())
+			return
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	upstream.TLS = &tls.Config{Certificates: []tls.Certificate{upCert}}
+	upstream.StartTLS()
+	defer upstream.Close()
+
+	plan := config.Plan{
+		Schema: 2,
+		Terrain: config.TerrainPlan{
+			Enabled: true,
+			Overrides: []config.TerrainOverride{
+				{Planet: 9, SourceSettingsHash: 2994862260, ExpectedSettingsHash: 1025193891, Note: "PINE TAR"},
+			},
+		},
+	}
+
+	var observedRawHash uint32
+	srv := NewServer(cm, plan, config.DefaultSettings(), nil, nil)
+	srv.testUpstreamAddr = strings.TrimPrefix(upstream.URL, "https://")
+	srv.testRootCAs = upPool
+	srv.SetOnLiveWarInfo(func(raw []byte) {
+		if doc, err := decodeJSONObject(raw); err == nil {
+			if infos, ok := asSlice(doc["planetInfos"]); ok && len(infos) > 9 {
+				if m, okM := asMap(infos[9]); okM {
+					observedRawHash, _ = asUint32(m["settingsHash"])
+				}
+			}
+		}
+	})
+
+	port, err := srv.Start()
+	if err != nil {
+		t.Fatalf("proxy Start failed: %v", err)
+	}
+	defer srv.Stop()
+
+	caBytes, err := os.ReadFile(cm.CACertPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	clientPool := x509.NewCertPool()
+	clientPool.AppendCertsFromPEM(caBytes)
+	proxyURL, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", port))
+	client := &http.Client{
+		Transport: &http.Transport{
+			Proxy:           http.ProxyURL(proxyURL),
+			TLSClientConfig: &tls.Config{RootCAs: clientPool},
+		},
+		Timeout: 5 * time.Second,
+	}
+
+	fetchWarInfo := func() (*http.Response, map[string]any) {
+		req, _ := http.NewRequest(http.MethodGet, fmt.Sprintf("https://%s/api/WarSeason/801/WarInfo", certs.TargetHost), nil)
+		req.Header.Set("Accept-Encoding", "gzip")
+		req.Header.Set("If-None-Match", `"stale"`)
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatalf("WarInfo GET failed: %v", err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		plain, _, errGz := maybeGunzip(body, resp.Header.Get("Content-Encoding"))
+		if errGz != nil {
+			t.Fatalf("gunzip WarInfo failed: %v", errGz)
+		}
+		doc, err := decodeJSONObject(plain)
+		if err != nil {
+			t.Fatalf("decode WarInfo JSON failed: %v", err)
+		}
+		return resp, doc
+	}
+
+	// 1. Enabled rewrite transforms planet #9 settingsHash & planetBiomeId32 while preserving raw callback & stripping validators (without no-store)
+	resp1, doc1 := fetchWarInfo()
+	if resp1.StatusCode != 200 {
+		t.Fatalf("expected 200, got %d", resp1.StatusCode)
+	}
+	if resp1.Header.Get("ETag") != "" {
+		t.Fatalf("expected ETag stripped, got %q", resp1.Header.Get("ETag"))
+	}
+	if strings.Contains(strings.ToLower(resp1.Header.Get("Cache-Control")), "no-store") {
+		t.Fatalf("expected no forced Cache-Control: no-store, got %q", resp1.Header.Get("Cache-Control"))
+	}
+	upstreamMu.Lock()
+	sawCond := sawConditionalHeader
+	upstreamMu.Unlock()
+	if sawCond {
+		t.Fatalf("expected proxy to strip conditional headers on WarInfo request")
+	}
+	if observedRawHash != 1025193891 {
+		t.Fatalf("expected onLiveWarInfo to receive unrewritten hash 1025193891, got %d", observedRawHash)
+	}
+	p9 := doc1["planetInfos"].([]any)[9].(map[string]any)
+	if h, _ := asUint32(p9["settingsHash"]); h != 2994862260 {
+		t.Fatalf("expected rewritten planet #9 settingsHash=2994862260, got %v", p9["settingsHash"])
+	}
+	if b, _ := asUint32(p9["planetBiomeId32"]); b != 2100206204 {
+		t.Fatalf("expected rewritten planet #9 planetBiomeId32=2100206204, got %v", p9["planetBiomeId32"])
+	}
+	st1 := srv.Stats()
+	if st1.WarInfoHits != 1 || st1.WarInfoRewrites != 1 || st1.TerrainAppliedCount != 1 || st1.AppliedTerrainDigest != plan.Terrain.Digest() {
+		t.Fatalf("unexpected WarInfo stats after rewrite: %+v", st1)
+	}
+
+	// 2. Disable terrain plan -> returns clean original WarInfo
+	plan.Terrain.Enabled = false
+	srv.UpdatePlan(plan)
+	_, doc2 := fetchWarInfo()
+	p9Off := doc2["planetInfos"].([]any)[9].(map[string]any)
+	if h, _ := asUint32(p9Off["settingsHash"]); h != 1025193891 {
+		t.Fatalf("expected original hash 1025193891 when disabled, got %v", p9Off["settingsHash"])
+	}
+	st2 := srv.Stats()
+	if st2.WarInfoHits != 2 || st2.WarInfoRewrites != 1 {
+		t.Fatalf("unexpected WarInfo stats after disable: %+v", st2)
+	}
+}

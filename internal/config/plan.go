@@ -1,11 +1,15 @@
 package config
 
 import (
+	"bytes"
 	"crypto/sha256"
+	"encoding/base64"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/crc32"
 	"math"
 	"net"
 	"net/url"
@@ -122,6 +126,56 @@ func (a ArmoryPlan) Digest() string {
 	return hex.EncodeToString(sum[:])
 }
 
+// TerrainOverride replaces a single planet's WarInfo settingsHash (and optionally biome hash).
+type TerrainOverride struct {
+	Planet               int    `json:"planet"`
+	SourceSettingsHash   uint32 `json:"source_settings_hash"`
+	ExpectedSettingsHash uint32 `json:"expected_settings_hash,omitempty"`
+	Note                 string `json:"note,omitempty"`
+}
+
+// TerrainPlan configures WarInfo terrain/biome overrides applied when the game logs in.
+type TerrainPlan struct {
+	Enabled             bool              `json:"enabled,omitempty"`
+	KeepOriginalBiomeID bool              `json:"keep_original_biome_id,omitempty"` // false (default) = sync planetBiomeId32
+	AllowExperimental   bool              `json:"allow_experimental,omitempty"`     // false (default) = block abstract template rows
+	Overrides           []TerrainOverride `json:"overrides,omitempty"`
+}
+
+// IsZero reports whether no terrain option or override is set.
+func (t TerrainPlan) IsZero() bool {
+	return !t.Enabled && !t.KeepOriginalBiomeID && !t.AllowExperimental && len(t.Overrides) == 0
+}
+
+// HasAnyOverride reports whether at least one planet terrain override is configured.
+func (t TerrainPlan) HasAnyOverride() bool {
+	return len(t.Overrides) > 0
+}
+
+// Clone returns a deep copy of TerrainPlan.
+func (t TerrainPlan) Clone() TerrainPlan {
+	cp := t
+	cp.Overrides = slices.Clone(t.Overrides)
+	return cp
+}
+
+// Digest returns a stable SHA-256 hex digest of the terrain plan.
+func (t TerrainPlan) Digest() string {
+	b, _ := json.Marshal(t)
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}
+
+// OverrideFor looks up an override for planetID.
+func (t TerrainPlan) OverrideFor(planetID int) (TerrainOverride, bool) {
+	for _, ov := range t.Overrides {
+		if ov.Planet == planetID {
+			return ov, true
+		}
+	}
+	return TerrainOverride{}, false
+}
+
 // Plan is the top-level dispatch plan sent to the proxy.
 type Plan struct {
 	Schema                int            `json:"schema"`
@@ -130,6 +184,7 @@ type Plan struct {
 	DisabledGlobalEffects []int          `json:"disabled_global_effects,omitempty"`
 	EffectValueOverrides  map[int]int    `json:"effect_value_overrides,omitempty"`
 	Armory                ArmoryPlan     `json:"armory,omitzero"`
+	Terrain               TerrainPlan    `json:"terrain,omitzero"`
 }
 
 // Clone returns a deep copy of Plan so UI and proxy never share mutable slices or maps.
@@ -139,6 +194,7 @@ func (p Plan) Clone() Plan {
 		GlobalEffects:         slices.Clone(p.GlobalEffects),
 		DisabledGlobalEffects: slices.Clone(p.DisabledGlobalEffects),
 		Armory:                p.Armory.Clone(),
+		Terrain:               p.Terrain.Clone(),
 	}
 	if p.Targets != nil {
 		cp.Targets = make([]PlanetTarget, len(p.Targets))
@@ -657,6 +713,115 @@ func NormalizeArmory(plan Plan) (ArmoryPlan, error) {
 	slices.Sort(dedup)
 	out.Items = dedup
 	return out, nil
+}
+
+// NormalizeTerrain validates, deduplicates, and sorts TerrainPlan overrides by planet index.
+func NormalizeTerrain(plan Plan) (TerrainPlan, error) {
+	if plan.Schema != 0 && plan.Schema != 2 {
+		return TerrainPlan{}, fmt.Errorf("不支持的方案版本: %d", plan.Schema)
+	}
+	out := plan.Terrain.Clone()
+	if len(out.Overrides) > 64 {
+		return TerrainPlan{}, errors.New("地形替换星球过多 (最多 64 颗)")
+	}
+	if len(out.Overrides) == 0 {
+		out.Overrides = nil
+		return out, nil
+	}
+	seen := make(map[int]bool, len(out.Overrides))
+	cleaned := make([]TerrainOverride, 0, len(out.Overrides))
+	for _, ov := range out.Overrides {
+		if ov.Planet < 0 || ov.Planet > 10000 {
+			return TerrainPlan{}, fmt.Errorf("地形替换星球索引无效: %d", ov.Planet)
+		}
+		if seen[ov.Planet] {
+			return TerrainPlan{}, fmt.Errorf("地形替换星球重复: #%d", ov.Planet)
+		}
+		if ov.SourceSettingsHash == 0 {
+			return TerrainPlan{}, fmt.Errorf("星球 #%d 缺少目标地形 settingsHash", ov.Planet)
+		}
+		if ov.ExpectedSettingsHash != 0 && ov.ExpectedSettingsHash == ov.SourceSettingsHash {
+			return TerrainPlan{}, fmt.Errorf("星球 #%d 目标地形与原版相同", ov.Planet)
+		}
+		seen[ov.Planet] = true
+		cleaned = append(cleaned, ov)
+	}
+	slices.SortFunc(cleaned, func(a, b TerrainOverride) int {
+		return a.Planet - b.Planet
+	})
+	out.Overrides = cleaned
+	return out, nil
+}
+
+const terrainSyncCodePrefix = "HSL-T1-"
+
+type terrainSyncPayload struct {
+	K bool              `json:"k,omitempty"`
+	A bool              `json:"a,omitempty"`
+	O []TerrainOverride `json:"o"`
+}
+
+// EncodeTerrainSyncCode encodes a non-empty TerrainPlan as a compact shareable code
+// ("HSL-T1-<base64url(json + crc32)>") so co-op guests can apply identical WarInfo overrides.
+func EncodeTerrainSyncCode(tp TerrainPlan) (string, error) {
+	norm, err := NormalizeTerrain(Plan{Schema: 2, Terrain: tp})
+	if err != nil {
+		return "", err
+	}
+	if len(norm.Overrides) == 0 {
+		return "", errors.New("当前没有可导出的地形替换配置")
+	}
+	payload := terrainSyncPayload{
+		K: norm.KeepOriginalBiomeID,
+		A: norm.AllowExperimental,
+		O: norm.Overrides,
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return "", err
+	}
+	buf := make([]byte, len(body)+4)
+	copy(buf, body)
+	binary.BigEndian.PutUint32(buf[len(body):], crc32.ChecksumIEEE(body))
+	return terrainSyncCodePrefix + base64.RawURLEncoding.EncodeToString(buf), nil
+}
+
+// DecodeTerrainSyncCode validates and decodes a shareable "HSL-T1-..." terrain sync code.
+func DecodeTerrainSyncCode(code string) (TerrainPlan, error) {
+	trimmed := strings.TrimSpace(code)
+	if !strings.HasPrefix(trimmed, terrainSyncCodePrefix) {
+		return TerrainPlan{}, errors.New("同步码格式无效（应以 HSL-T1- 开头）")
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(strings.TrimPrefix(trimmed, terrainSyncCodePrefix))
+	if err != nil {
+		return TerrainPlan{}, fmt.Errorf("同步码解码失败: %w", err)
+	}
+	if len(raw) < 6 {
+		return TerrainPlan{}, errors.New("同步码长度无效")
+	}
+	body := raw[:len(raw)-4]
+	gotCRC := binary.BigEndian.Uint32(raw[len(raw)-4:])
+	if gotCRC != crc32.ChecksumIEEE(body) {
+		return TerrainPlan{}, errors.New("同步码校验失败，请确认粘贴完整未修改")
+	}
+	dec := json.NewDecoder(bytes.NewReader(body))
+	dec.DisallowUnknownFields()
+	var payload terrainSyncPayload
+	if err := dec.Decode(&payload); err != nil {
+		return TerrainPlan{}, fmt.Errorf("同步码内容无效: %w", err)
+	}
+	if len(payload.O) == 0 {
+		return TerrainPlan{}, errors.New("同步码不包含任何地形替换项")
+	}
+	return NormalizeTerrain(Plan{
+		Schema: 2,
+		Terrain: TerrainPlan{
+			Enabled:             true,
+			KeepOriginalBiomeID: payload.K,
+			AllowExperimental:   payload.A,
+			Overrides:           payload.O,
+		},
+	})
 }
 
 // Digest returns a stable SHA-256 hex digest of the plan.

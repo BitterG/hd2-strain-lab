@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -122,7 +123,7 @@ func (a *App) buildDockSidebar(c *ui.Context, side DockSide, width float32, pane
 			case PanelPlanetNav:
 				a.buildPlanetNavCard(c, alone, winW)
 			case PanelConsole:
-				a.buildConsoleCard(c, winW)
+				a.buildConsoleCard(c, winW, width)
 			case PanelEffectPicker:
 				a.buildEffectPickerCard(c, winW)
 			}
@@ -313,7 +314,7 @@ func (a *App) buildPlanetNavCard(c *ui.Context, alone bool, winW float32) {
 	})
 }
 
-func (a *App) buildConsoleCard(c *ui.Context, winW float32) {
+func (a *App) buildConsoleCard(c *ui.Context, winW, dockW float32) {
 	ui.Column(c.Key("console-card")).Grow(1).FillWidth().MinHeight(180).Gap(8).Children(func() {
 		dragBar := ui.Row(c.Key("drag-console-hdr")).Shrink(0).FillWidth().Padding(5, 8).Radius(6).
 			Background(BgCard).Border(1, BorderSub).AlignItems(ui.Center).Justify(ui.SpaceBetween).Children(func() {
@@ -326,15 +327,97 @@ func (a *App) buildConsoleCard(c *ui.Context, winW float32) {
 		})
 		a.attachPanelDrag(dragBar, PanelConsole, winW)
 
-		ui.Segmented(c.Key("right-tabs"), &a.rightTab, "星球变种配置", "装备解锁", "代理下发与连接").FillWidth()
+		a.buildRightTabs(c, dockW)
 
 		switch a.rightTab {
 		case 0:
 			a.buildVariantTab(c)
 		case 1:
 			a.buildArmoryTab(c)
-		default:
+		case 2:
 			a.buildProxyTab(c)
+		default:
+			a.buildTerrainTab(c)
+		}
+	})
+}
+
+var rightTabLabels = []string{"星球变种配置", "装备解锁", "代理下发与连接", "地形地貌"}
+
+func tabNeedWidth(label string, fontSize float32) float32 {
+	// Conservative width estimate for CJK text + 6px horizontal padding + borders.
+	return float32(utf8.RuneCountInString(label))*fontSize*1.20 + 20
+}
+
+func layoutTabRows(labels []string, availW, fontSize float32) [][]int {
+	const gap = float32(4)
+	rowFits := func(indices []int) bool {
+		var need float32
+		for i, idx := range indices {
+			if i > 0 {
+				need += gap
+			}
+			need += tabNeedWidth(labels[idx], fontSize)
+		}
+		return need <= availW
+	}
+
+	var rows [][]int
+	var cur []int
+	var curW float32
+	for i, lbl := range labels {
+		w := tabNeedWidth(lbl, fontSize)
+		addW := w
+		if len(cur) > 0 {
+			addW += gap
+		}
+		if len(cur) > 0 && curW+addW > availW {
+			rows = append(rows, cur)
+			cur = []int{i}
+			curW = w
+		} else {
+			cur = append(cur, i)
+			curW += addW
+		}
+	}
+	if len(cur) > 0 {
+		rows = append(rows, cur)
+	}
+
+	// Avoid leaving a single orphan tab on row 2 when a balanced split fits.
+	if len(rows) == 2 && len(rows[1]) == 1 && len(labels) >= 4 {
+		split := (len(labels) + 1) / 2
+		r0 := make([]int, 0, split)
+		r1 := make([]int, 0, len(labels)-split)
+		for i := 0; i < split; i++ {
+			r0 = append(r0, i)
+		}
+		for i := split; i < len(labels); i++ {
+			r1 = append(r1, i)
+		}
+		if rowFits(r0) && rowFits(r1) {
+			return [][]int{r0, r1}
+		}
+	}
+	return rows
+}
+
+func (a *App) buildRightTabs(c *ui.Context, dockW float32) {
+	contentW := dockW - 20
+	availW := max(float32(120), contentW-14)
+	rows := layoutTabRows(rightTabLabels, availW, a.fs(13))
+	ui.Column(c.Key("right-tabs-compact")).Shrink(0).FillWidth().Gap(4).Children(func() {
+		for rIdx, indices := range rows {
+			ui.ToggleGroup(c.Key(fmt.Sprintf("right-tabs-row-%d", rIdx)), func() {
+				for _, idx := range indices {
+					on := a.rightTab == idx
+					weight := float32(utf8.RuneCountInString(rightTabLabels[idx])) + 1.5
+					if ui.Toggle(c.Key(fmt.Sprintf("right-tab-%d", idx)), &on, rightTabLabels[idx]).
+						Padding(4, 6).Grow(weight).Changed() {
+						a.rightTab = idx
+					}
+				}
+			}).FillWidth()
 		}
 	})
 }
@@ -435,6 +518,21 @@ func (a *App) buildSelectedSummaryCard(c *ui.Context) {
 						ui.Box(c).Padding(2, 7).Radius(999).Background(CyanActive.Alpha(0.14)).Border(1, CyanActive.Alpha(0.55)).Children(func() {
 							ui.Textf(c, "城市分区 ×%d", len(pl.Regions)).FontSize(a.fs(10)).TextColor(CyanActive)
 						})
+					}
+					if a.plan.Terrain.Enabled {
+						if ov, hasOv := a.plan.Terrain.OverrideFor(pl.ID); hasOv {
+							lbl := fmt.Sprintf("地形已换: #%d", ov.SourceSettingsHash)
+							if te, ok := catalog.LoadTerrain().ByHash(ov.SourceSettingsHash); ok {
+								lbl = "地形已换: " + te.BiomeZH
+							}
+							tPill := ui.Box(c.Key("sum-terrain-pill")).Padding(2, 7).Radius(999).
+								Background(GreenOK.Alpha(0.16)).Border(1, GreenOK.Alpha(0.65)).Cursor(ui.CursorPointer).Children(func() {
+								ui.Text(c, lbl).FontSize(a.fs(10)).Bold().TextColor(GreenOK)
+							})
+							if tPill.Clicked() {
+								a.rightTab = 3
+							}
+						}
 					}
 				})
 			}
@@ -1481,7 +1579,24 @@ func (a *App) buildProxyTab(c *ui.Context) {
 					if st.ArmoryInventoryHits > 0 {
 						ui.Textf(c, "装备解锁: +%d", st.ArmoryInventoryAdded).FontSize(a.fs(11)).TextColor(GreenOK)
 					}
+					if st.WarInfoHits > 0 {
+						ui.Textf(c, "WarInfo命中: %d", st.WarInfoHits).FontSize(a.fs(11)).TextColor(TextDim)
+					}
+					if st.WarInfoRewrites > 0 {
+						ui.Textf(c, "地形改写: %d", st.WarInfoRewrites).FontSize(a.fs(11)).TextColor(GreenOK)
+					}
 					ui.Textf(c, "目录数: %d", st.CatalogCount).FontSize(a.fs(11)).TextColor(TextDim)
+					if st.Running && a.plan.Terrain.Enabled && a.plan.Terrain.HasAnyOverride() {
+						if st.WarInfoHits > 0 && st.AppliedTerrainDigest == a.plan.Terrain.Digest() {
+							ui.Box(c).Padding(2, 7).Radius(999).Background(GreenOK.Alpha(0.16)).Border(1, GreenOK.Alpha(0.65)).Children(func() {
+								ui.Text(c, "地形已送达游戏").FontSize(a.fs(10)).Bold().TextColor(GreenOK)
+							})
+						} else {
+							ui.Box(c).Padding(2, 7).Radius(999).Background(HD2GoldDim).Border(1, HD2Gold.Alpha(0.65)).Children(func() {
+								ui.Text(c, "待重启游戏拉取 WarInfo 生效").FontSize(a.fs(10)).Bold().TextColor(HD2Gold)
+							})
+						}
+					}
 					if st.Running {
 						if !a.settings.DisableExtendedStratagems {
 							if st.ItemsCatalogReady && st.EffectsCatalogReady {
